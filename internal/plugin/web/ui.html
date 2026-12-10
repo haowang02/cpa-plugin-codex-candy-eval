@@ -101,7 +101,12 @@
           <label class="field"><span class="field-label">版本</span><span class="native-select"><select id="pelican-variant"></select></span></label>
           <button id="pelican-run-batch" class="btn" type="submit" disabled>测试全部</button>
         </form>
-        <div class="legend"><span>每个凭证 1 次请求（失败或回答中没有代码时重试）</span></div>
+        <div class="legend">
+          <span>每种组合、每个凭证 1 次请求（失败或没有代码时重试）</span>
+          <button id="pelican-add-comparison" class="btn ghost" type="button">加入对比</button>
+          <button id="pelican-run-comparisons" class="btn" type="button" disabled>并行测试对比组</button>
+        </div>
+        <div id="pelican-comparisons" class="legend" aria-label="对比组，点击可移除" hidden></div>
         <section id="pelican-credentials" class="card"></section>
       </section>
       <section id="siwc-panel" role="tabpanel" aria-labelledby="tab-siwc" hidden>

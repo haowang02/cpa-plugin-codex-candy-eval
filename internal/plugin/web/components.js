@@ -304,6 +304,12 @@ function initializeCopyButtons() {
   }
 }
 
+function cancelTest(test, credentialID, runID) {
+  const body = { credential_ids: [credentialID], test };
+  if (runID) body.run_id = runID;
+  return update("停止测试失败", () => api(`${BASE}/cancel`, { method: "POST", body }));
+}
+
 function bindTestActions({ test, expanded, renderRows, run, showDetail }) {
   const rows = $(test + "-rows"), dialog = $(test + "-detail");
   if (showDetail) {
@@ -318,7 +324,7 @@ function bindTestActions({ test, expanded, renderRows, run, showDetail }) {
     const runID = action("run");
     if (runID) return run({ credential_ids: [runID] });
     const cancelID = action("cancel");
-    if (cancelID) return update("停止测试失败", () => api(`${BASE}/cancel`, { method: "POST", body: { credential_ids: [cancelID] } }));
+    if (cancelID) return cancelTest(test, cancelID);
     const recordID = action("detail"), credentialID = action("credential");
     if (recordID && credentialID) return openResultDetail(test, credentialID, recordID, showDetail);
     const toggleID = e.target.closest("[data-row]")?.dataset.row;

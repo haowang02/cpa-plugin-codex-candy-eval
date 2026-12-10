@@ -98,7 +98,7 @@ func inspectionResponse(test string) managementResponse {
 		if !slices.Contains(latest.credentialIDs, auth.ID) {
 			continue
 		}
-		busy = busy || running[auth.ID] != nil && running[auth.ID].Test == test
+		busy = busy || running[runKey{credentialID: auth.ID, test: test}] != nil
 		item := inspectionItem{credential: auth}
 		switch test {
 		case "candy":

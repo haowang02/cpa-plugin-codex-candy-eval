@@ -326,6 +326,10 @@ dialog::backdrop { background: rgb(0 0 0 / 35%); }
 /* Feedback and login */
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; color: var(--muted); font-size: 12px; line-height: 20px; margin: 0 4px 10px; }
 .legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+#pelican-comparisons > .btn { max-width: 100%; min-width: 0; }
+#pelican-comparisons > .btn > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#pelican-panel .legend > span:first-child { white-space: normal; }
+#pelican-panel .outcome-title { overflow-wrap: anywhere; }
 .legend #candy-rate-scope { margin-left: auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .empty { padding: 40px 20px; text-align: center; color: var(--muted); }
 .login { max-width: 380px; margin: 12vh auto 0; padding: 24px; }

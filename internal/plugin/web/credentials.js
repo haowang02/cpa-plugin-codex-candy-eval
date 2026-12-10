@@ -8,13 +8,13 @@ const credentialFilter = {
   siwcPlan: preference("credential-filter.siwcPlan", "all"),
 };
 
-const busyTest = (a) => TEST_LABELS[a.running?.test] || "";
-const credentialBusy = (a) => !!a.running;
+const activeTest = (a, test) => a.running?.[test];
+const credentialBusy = (a) => !!a.running || !!a.pelican_runs?.length;
 const usableCredential = (a) => !a.disabled && !a.unavailable;
 function credentialBlocker(a, test) {
   if (a.disabled) return "凭证已停用，启用后才能测试";
   if (a.unavailable) return "凭证暂不可用：" + unavailableReason(a);
-  if (credentialBusy(a)) return `${busyTest(a)}进行中，结束后才能开始新测试`;
+  if (test === "pelican" ? pelicanOptionBusy(a) : activeTest(a, test)) return `${TEST_LABELS[test]}进行中，结束后可再次测试`;
   if (credentialChanges.has(a.id)) return "正在保存凭证设置…";
   if (test === "siwc" && !a.siwc_bound) return "请先在 CPA 的 OAuth 登录中绑定 SIWC";
   if (test === "siwc" && !a.use_siwc) return "请先开启「使用 SIWC」";
@@ -32,7 +32,7 @@ const batchCredentials = (selection, test) => {
 function credentialSwitchBlocker(a, field) {
   if (field === "use_siwc" && !a.siwc_bound) return "请先在 CPA 的 OAuth 登录中绑定 SIWC";
   if (field === "disabled" && a.source !== "auth_files" && !a.id.startsWith(a.provider + ":apikey:")) return "请在 CPA 中启用或停用此凭证";
-  if (credentialBusy(a)) return `${busyTest(a)}进行中，结束后才能切换`;
+  if (credentialBusy(a)) return "此凭证有测试进行中，结束后才能切换";
   if (credentialChanges.has(a.id) || pending) return "正在保存，请稍候";
   return "";
 }
