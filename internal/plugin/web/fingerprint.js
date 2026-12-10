@@ -38,7 +38,7 @@ function fingerprintOutcome(r) {
 }
 
 function renderFingerprintRow(a) {
-  const records = a.fingerprints, last = records.at(-1), p = a.running?.test === "fingerprint" ? a.running : null;
+  const records = a.fingerprints, last = records.at(-1), p = activeTest(a, "fingerprint");
   return credentialRow({
     test: "fingerprint", credential: a, selected: fingerprintSelected.has(a.id), open: fingerprintExpanded.has(a.id), selectable: runnable("fingerprint", a),
     button: collectionButton("fingerprint", a, p, "测试"), result: p ? collectionOutcome(p) : fingerprintOutcome(last), tested: !!(last || p),
@@ -49,7 +49,7 @@ function renderFingerprintRow(a) {
 
 function renderFingerprint() {
   renderSelection("fingerprint", fingerprintSelected, "测试");
-  const selected = selectedCredentials(fingerprintSelected).filter(availableCredential);
+  const selected = selectedCredentials(fingerprintSelected, "fingerprint").filter((a) => availableCredential(a, "fingerprint"));
   $("fingerprint-cost").textContent = `每个凭证 ${FINGERPRINT_CONFIG.requests} 次请求（失败或数字不足时重试）${selected.length ? ` · 已选 ${selected.length} 个，共 ${FINGERPRINT_CONFIG.requests * selected.length} 次` : ""}`;
   $("fingerprint-clear").disabled = pending || !credentials.some((a) => a.fingerprints.length);
   renderList("fingerprint", renderFingerprintRow);

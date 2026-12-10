@@ -13,6 +13,8 @@ import (
 
 const pelicanMaxCode = 256 << 10
 
+const defaultPelicanVariant = "all-in-one"
+
 // pelicanPreamble opens every pelican prompt so a Codex model answers in text instead of writing a file.
 const pelicanPreamble = "不使用任何工具，也不要创建或修改文件，直接在回复中完成以下任务：\n\n"
 
@@ -80,10 +82,17 @@ func pelicanRunResponse(body []byte) managementResponse {
 	if !validModelName(req.Model, true) {
 		return jsonError(http.StatusBadRequest, "请选择模型")
 	}
+	if req.Variant == "" {
+		req.Variant = defaultPelicanVariant
+	}
+	if req.Effort == "" {
+		req.Effort = "none"
+	}
 	variant, ok := findPelicanVariant(req.Variant)
 	if !ok {
 		return jsonError(http.StatusBadRequest, "请选择版本")
 	}
+	req.pelican = pelicanRunOptions{model: req.Model, effort: req.Effort, variant: variant.ID}
 	return startRuns("pelican", req.runRequest, 1,
 		func(id string) {
 			records.Pelicans.add(id, pelicanRecord{record: skippedRecord(req.Model), Effort: req.Effort, Variant: variant.ID})
@@ -103,6 +112,7 @@ func pelicanRunResponse(body []byte) managementResponse {
 func evaluatePelican(ctx context.Context, auth credential, model, effort string, variant pelicanVariant) pelicanRecord {
 	started := time.Now()
 	r := pelicanRecord{record: newRecord(model, started), Effort: effort, Variant: variant.ID}
+	r.ID = uuidV7().String()
 	var page string
 	out, attempts, err := askCodex(ctx, auth, model, effort, "", variant.Prompt, answerTimeout, func(answer string) (err error) {
 		page, err = variant.page(answer)

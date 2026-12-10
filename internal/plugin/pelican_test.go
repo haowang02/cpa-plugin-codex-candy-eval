@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestExtractCode(t *testing.T) {
@@ -71,11 +72,69 @@ func TestPelicanRun(t *testing.T) {
 	}
 	// An SVG image fills the page that shows it.
 	variant = pelicanVariants[1]
-	if response := pelicanRunResponse([]byte(`{"credential_ids":["page"],"model":"m","variant":"all-in-one"}`)); response.StatusCode != 200 {
+	if response := pelicanRunResponse([]byte(`{"credential_ids":["page"],"model":"m"}`)); response.StatusCode != 200 {
 		t.Fatalf("run: %s", response.Body)
 	}
 	tasks.Wait()
 	if image := records.Pelicans["page"][1]; image.Variant != "all-in-one" || !strings.HasSuffix(image.HTML, "</style><svg></svg>") {
 		t.Fatalf("image = %+v", image)
+	}
+}
+
+func TestPelicanRunsByCombination(t *testing.T) {
+	setupTest(t)
+	gate, entered := make(chan struct{}), make(chan struct{}, 4)
+	defer func() { stopRuns(); close(gate); tasks.Wait() }()
+	hostCall = streamHost(func(method string, _ any) (json.RawMessage, error) {
+		if method == "host.auth.list" {
+			return json.RawMessage(`{"files":[{"id":"shared","provider":"codex"}]}`), nil
+		}
+		entered <- struct{}{}
+		<-gate
+		return mockModelResponse("<svg></svg>"), nil
+	})
+	start := func(model, effort string) runSummary {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{"all": true, "model": model, "effort": effort})
+		resp := pelicanRunResponse(body)
+		var s runSummary
+		if err := json.Unmarshal(resp.Body, &s); err != nil || resp.StatusCode != 200 {
+			t.Fatalf("start: %d %s", resp.StatusCode, resp.Body)
+		}
+		return s
+	}
+	if start("model-a", "low").Started != 1 || start("model-a", "high").Started != 1 || start("model-b", "high").Started != 1 || start("model-a", "high").Busy != 1 {
+		t.Fatal("distinct combinations should start; duplicates should be busy")
+	}
+	for range 3 {
+		select {
+		case <-entered:
+		case <-time.After(5 * time.Second):
+			t.Fatal("third request did not start while the others were blocked")
+		}
+	}
+	view := func() []*progress {
+		var state struct{ Credentials []credentialView }
+		if resp := stateResponse(); json.Unmarshal(resp.Body, &state) != nil || len(state.Credentials) != 1 {
+			t.Fatalf("state: %s", resp.Body)
+		}
+		return state.Credentials[0].PelicanRuns
+	}
+	runs := view()
+	if len(runs) != 3 || runs[1].Effort != "high" || runs[1].Variant != defaultPelicanVariant || runs[2].Model != "model-b" {
+		t.Fatalf("unexpected combinations: %+v", runs)
+	}
+	body, _ := json.Marshal(map[string]any{"credential_ids": []string{"shared"}, "test": "pelican", "run_id": runs[1].ID})
+	cancelResponse(body)
+	runs = view()
+	if len(runs) != 3 || runs[0].Cancelling || !runs[1].Cancelling || runs[2].Cancelling {
+		t.Fatal("only the selected combination should be stopping")
+	}
+	for range 3 {
+		gate <- struct{}{}
+	}
+	tasks.Wait()
+	if len(records.Pelicans["shared"]) != 2 || len(view()) != 0 {
+		t.Fatal("the two non-cancelled runs must finish independently")
 	}
 }
