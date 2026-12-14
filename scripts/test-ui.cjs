@@ -227,7 +227,7 @@ const stableID = (kind, parts) => kind + ':' + crypto.createHash('sha256').updat
   assert.equal(element('candy-effort').value, 'high');
   run(`savePreference('candy-effort', 7); initializeCandy()`);
   assert.equal(element('candy-effort').value, 'low', 'saved values of the wrong type fall back');
-  assert.equal(run(`availableCredential({running:{test:'fingerprint'}})`), false);
+  assert.equal(run(`availableCredential({running:{fingerprint:{test:'fingerprint'}}}, 'fingerprint')`), false);
   assert.equal(run(`fmtPercent(0.12345)`), '12.3%');
   assert.equal(run(`fingerprintConcurrency()`), 3);
   element('fingerprint-concurrency').value = '10';
@@ -254,7 +254,7 @@ const stableID = (kind, parts) => kind + ':' + crypto.createHash('sha256').updat
   assert.deepEqual(plain(run(`detailPaths`)), [run(`BASE`) + '/fingerprint/record?credential_id=cred%2F1&id=failed'], 'details load on demand');
   assert.equal(element('fingerprint-detail-body').innerHTML.match(/&lt;request failed&gt;/g).length, 1);
   assert(!element('fingerprint-detail-body').innerHTML.includes('<model>'));
-  assert(run(`renderFingerprintRow({id:'progress',name:'Test',source:'auth_files',provider:'codex',running:{test:'fingerprint',model:'gpt-test',done:2,total:3},fingerprints:[]})`).includes('2/3'));
+  assert(run(`renderFingerprintRow({id:'progress',name:'Test',source:'auth_files',provider:'codex',running:{fingerprint:{test:'fingerprint',model:'gpt-test',done:2,total:3}},fingerprints:[]})`).includes('2/3'));
   const historyRecord = {id:'record',time:'2026-09-28T00:00:00Z',model:'<model>',effort:'low',status:'correct',answer:'21',duration_ms:1200,input_tokens:1234,output_tokens:567,reasoning_tokens:89,attribution:{prediction:'<model>',prediction_name:'<model>',probability:0.9}};
   const answer = run(`answerHTML({answer:String.raw\`**答案：**21 <img src=x onerror=alert(1)> [a](javascript:alert(1)) ![b](https://example.com/b.png) \\(r\\le8\\) \\(\\href{javascript:alert(1)}{x}\\)\`})`);
   assert(answer.includes('<strong>答案：</strong>21 &lt;img') && answer.includes('<math') && !/<(img|a)\b|\shref=/.test(answer), 'answers render Markdown and TeX, never HTML, links or images');
@@ -275,7 +275,7 @@ const stableID = (kind, parts) => kind + ':' + crypto.createHash('sha256').updat
   const zeroCard = historyMarkup({duration_ms:0,input_tokens:0,output_tokens:0,reasoning_tokens:0});
   assert(zeroCard.includes('输入 Token 0') && !zeroCard.includes('推理 Token') && !zeroCard.includes('重试'));
   assert(historyMarkup({duration_ms:0,attempts:3}).includes('aria-label="重试 2 次"'));
-  const stopping = run(`renderFingerprintRow(${JSON.stringify({...historyCredential,running:{test:'fingerprint',cancelling:true,model:'test',done:2,total:3}})})`);
+  const stopping = run(`renderFingerprintRow(${JSON.stringify({...historyCredential,running:{fingerprint:{test:'fingerprint',cancelling:true,model:'test',done:2,total:3}}})})`);
   assert(stopping.includes('正在停止') && /data-fingerprint-cancel="history"[^>]*disabled/.test(stopping));
   assert(!run(`renderCandyRow(${JSON.stringify({...historyCredential,id:'skipped',candies:[{...historyRecord,status:'skipped'}]})})`).includes('输入 Token'));
   run(`switchTab('fingerprint')`);
@@ -319,7 +319,7 @@ const stableID = (kind, parts) => kind + ':' + crypto.createHash('sha256').updat
   const enableSwitchInput = (a) => run(`credentialSwitch(${JSON.stringify(a)}, "disabled")`).match(/<input[^>]*>/)[0];
   assert.match(enableSwitchInput({id:'on',source:'auth_files',provider:'codex'}), /checked(?! disabled)/);
   assert.doesNotMatch(enableSwitchInput({id:'off',source:'auth_files',provider:'codex',disabled:true}), /checked|\sdisabled(?=[ >])/, 'disabled files must be re-enabled');
-  assert.match(enableSwitchInput({id:'busy',source:'auth_files',provider:'codex',running:{test:'fingerprint'}}), /\sdisabled(?=[ >])/);
+  assert.match(enableSwitchInput({id:'busy',source:'auth_files',provider:'codex',running:{fingerprint:{test:'fingerprint'}}}), /\sdisabled(?=[ >])/);
   assert.equal(run(`unavailableReason({status_message:'{"error":{"message":"The usage limit has been reached"}}'})`), 'The usage limit has been reached', 'upstream JSON errors show only their message');
   assert.doesNotMatch(enableSwitchInput({id:'claude:apikey:1',source:'ai_providers',provider:'claude'}), /\sdisabled(?=[ >])/, 'config API keys are switchable');
   assert.match(enableSwitchInput({id:'openai-compatibility:demo:1',source:'ai_providers',provider:'openai-compatible-demo'}), /\sdisabled(?=[ >])/);
@@ -370,14 +370,41 @@ const stableID = (kind, parts) => kind + ':' + crypto.createHash('sha256').updat
   filter({plan:'all'});
   run(`credentials = unfilteredCredentials`);
   filter({type:'all'});
-  run(`candySelected.clear(); candySelected.add('codex'); credentials[0].running = {test:'candy',done:0,total:1}`);
-  assert.deepEqual(plain(run(`batchCredentials(candySelected)`)), []);
+  run(`credentials[0].running = {fingerprint:{test:'fingerprint',model:'synthetic-model',done:2,total:3}}`);
+  for (const test of ['candy', 'pelican']) {
+    assert.equal(run(`availableCredential(credentials[0], '${test}')`), true, `${test} remains available during fingerprinting`);
+  }
+  assert.equal(run(`availableCredential(credentials[0], 'fingerprint')`), false);
+  run(`credentials[0].running.candy = {test:'candy',model:'synthetic-model',done:3,total:7}`);
+  assert.match(run(`renderCandyRow(credentials[0])`), /3\/7/);
+  assert.match(run(`renderFingerprintRow(credentials[0])`), /2\/3/);
+  await run(`(async () => {
+    const savedUpdate = update, savedAPI = api;
+    try {
+      update = (_label, action) => action();
+      api = (path, request) => ({path, ...request});
+      return cancelTest('candy', 'codex');
+    } finally { update = savedUpdate; api = savedAPI; }
+  })()`).then(request => assert.deepEqual(plain(request), {
+    path: `${run('BASE')}/cancel`, method: 'POST', body: {credential_ids: ['codex'], test: 'candy'},
+  }));
+  run(`fillSelect('pelican-variant', PELICAN_VARIANTS.map(v => [v.id,v.label]), DEFAULT_PELICAN_VARIANT);
+    $('pelican-model').value = 'synthetic-model'; $('pelican-effort').value = 'low';
+    credentials[0].pelican_runs = [{id:'17',model:'synthetic-model',effort:'low',variant:'all-in-one'}]`);
+  assert.equal(element('pelican-variant').value, 'all-in-one');
+  assert.equal(run(`availableCredential(credentials[0], 'pelican')`), false);
+  run(`$('pelican-effort').value = 'high'`);
+  assert.equal(run(`availableCredential(credentials[0], 'pelican')`), true);
+  assert.match(run(`renderPelicanRow(credentials[0])`), /data-pelican-stop="17"/);
+  run(`delete credentials[0].pelican_runs`);
+  run(`candySelected.clear(); candySelected.add('codex'); credentials[0].running = {candy:{test:'candy',done:0,total:1}}`);
+  assert.deepEqual(plain(run(`batchCredentials(candySelected, 'candy')`)), []);
   run(`renderSelection('candy', candySelected, '测试')`);
   assert.equal(element('candy-run-batch').disabled, true);
   assert(element('candy-run-batch').innerHTML.includes('测试所选 (0)'));
   assert.equal(element('candy-select-all').checked, false);
   run(`candySelected.clear()`);
-  assert.deepEqual(plain(run(`batchCredentials(candySelected).map(a => a.id)`)), ['claude', 'config']);
+  assert.deepEqual(plain(run(`batchCredentials(candySelected, 'candy').map(a => a.id)`)), ['claude', 'config']);
   const priorCredentials = run(`credentials`);
   run(`credentials = [
     {id:'on',provider:'codex',source:'auth_files',siwc_bound:true,use_siwc:true,siwc:[]},
@@ -405,7 +432,7 @@ const stableID = (kind, parts) => kind + ':' + crypto.createHash('sha256').updat
   run(`api = async () => { throw new Error('Save failed'); }`);
   await run(`setCredentialField('off', 'use_siwc', false)`);
   assert.equal(run(`credentials[1].use_siwc`), true, 'a failed switch must retain the persisted value');
-  run(`credentials[1].running = {test:'siwc'}; switchWrites = []; api = async () => switchWrites.push(1)`);
+  run(`credentials[1].running = {siwc:{test:'siwc'}}; switchWrites = []; api = async () => switchWrites.push(1)`);
   await run(`setCredentialField('off', 'use_siwc', false)`);
   assert.equal(run(`switchWrites.length`), 0, 'cannot switch a credential while testing');
   await run(`setCredentialField('unbound', 'use_siwc', false)`);

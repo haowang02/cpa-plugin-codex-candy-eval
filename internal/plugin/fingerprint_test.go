@@ -113,14 +113,12 @@ func TestFingerprintCancellationAndBusy(t *testing.T) {
 	fingerprintTestHost(t, func() (string, int) { calls.Add(1); close(entered); <-release; return strings.Repeat("42,", 320), 200 })
 	fingerprintRunResponse([]byte(`{"all":true,"model":"test-model","concurrency":1}`))
 	<-entered
-	for _, run := range []func([]byte) managementResponse{fingerprintRunResponse, candyRunResponse} {
-		r := run([]byte(`{"all":true,"model":"test-model"}`))
-		var summary runSummary
-		_ = json.Unmarshal(r.Body, &summary)
-		if summary.Busy != 1 {
-			close(release)
-			t.Fatalf("busy check failed: %s", r.Body)
-		}
+	r := fingerprintRunResponse([]byte(`{"all":true,"model":"test-model"}`))
+	var summary runSummary
+	_ = json.Unmarshal(r.Body, &summary)
+	if summary.Busy != 1 {
+		close(release)
+		t.Fatalf("busy check failed: %s", r.Body)
 	}
 	cancelResponse([]byte(`{"credential_ids":["a"]}`))
 	close(release)

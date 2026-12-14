@@ -30,9 +30,9 @@ func TestStatePersistence(t *testing.T) {
 	if response := clearRecordsResponse("siwc"); response.StatusCode != 200 || len(records.SIWC) != 0 || len(records.Candies["a"]) != historyLimit {
 		t.Fatal("clearing SIWC history affected another test")
 	}
-	running["a"] = &progress{Done: 1, Total: 2}
+	running[runKey{credentialID: "a", test: "candy"}] = &progress{Done: 1, Total: 2}
 	clearCandies := managementRequest{Method: http.MethodDelete, Path: managementBase + "/candy/records"}
-	if response := handleManagement(clearCandies); response.StatusCode != http.StatusOK || len(records.Candies) != 0 || running["a"].Done != 1 {
+	if response := handleManagement(clearCandies); response.StatusCode != http.StatusOK || len(records.Candies) != 0 || running[runKey{credentialID: "a", test: "candy"}].Done != 1 {
 		t.Fatalf("clear must remove records and keep runs going: %+v", response)
 	}
 	records, loaded = emptyState(), false

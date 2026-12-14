@@ -35,7 +35,7 @@ func setupTest(t *testing.T) {
 	configuredCredentials = map[string]credential{}
 	statePath, loaded = filepath.Join(t.TempDir(), "state.json"), false
 	stateLoadError, storageError = nil, ""
-	records, running, inspections = emptyState(), map[string]*progress{}, map[string]inspection{}
+	records, running, inspections = emptyState(), map[runKey]*progress{}, map[string]inspection{}
 	runCtx, stopRuns = context.WithCancel(context.Background())
 	retryDelay = time.Millisecond
 	hostCall = func(method string, _ any) (json.RawMessage, error) {

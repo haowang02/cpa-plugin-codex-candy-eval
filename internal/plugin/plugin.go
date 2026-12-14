@@ -169,14 +169,15 @@ func handleManagement(req managementRequest) managementResponse {
 	return jsonError(http.StatusNotFound, "Route not found: "+req.Method+" "+req.Path)
 }
 
-// credentialView is a credential with the test it runs and the summaries of its records.
+// credentialView is a credential with its active tests and the summaries of its records.
 type credentialView struct {
 	credential
-	Running      *progress           `json:"running,omitempty"`
-	Candies      []candyRecord       `json:"candies"`
-	Fingerprints []fingerprintRecord `json:"fingerprints"`
-	Pelicans     []pelicanRecord     `json:"pelicans"`
-	SIWC         []siwcRecord        `json:"siwc"`
+	Running      map[string]*progress `json:"running,omitempty"`
+	PelicanRuns  []*progress          `json:"pelican_runs,omitempty"`
+	Candies      []candyRecord        `json:"candies"`
+	Fingerprints []fingerprintRecord  `json:"fingerprints"`
+	Pelicans     []pelicanRecord      `json:"pelicans"`
+	SIWC         []siwcRecord         `json:"siwc"`
 }
 
 func stateResponse() managementResponse {
@@ -192,11 +193,13 @@ func stateResponse() managementResponse {
 	}
 	mu.Lock()
 	defer mu.Unlock()
+	active, pelicans := activeRunsLocked()
 	views := make([]credentialView, len(auths))
 	for i, auth := range auths {
 		views[i] = credentialView{
 			credential:   auth,
-			Running:      running[auth.ID],
+			Running:      active[auth.ID],
+			PelicanRuns:  pelicans[auth.ID],
 			Candies:      append([]candyRecord{}, records.Candies[auth.ID]...),
 			Fingerprints: summaries(records.Fingerprints[auth.ID]),
 			Pelicans:     summaries(records.Pelicans[auth.ID]),

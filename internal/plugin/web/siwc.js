@@ -10,7 +10,7 @@ const SIWC_STATUS = {
 const siwcVerdict = (r) => statusPill(...(SIWC_STATUS[r.status] || SIWC_STATUS.failed));
 
 function renderSIWCRow(a) {
-  const records = a.siwc, last = records.at(-1), progress = a.running?.test === "siwc" && a.running;
+  const records = a.siwc, last = records.at(-1), progress = activeTest(a, "siwc");
   return credentialRow({
     test: "siwc", credential: a, selected: siwcSelected.has(a.id), open: siwcExpanded.has(a.id), selectable: runnable("siwc", a),
     result: !a.siwc_bound ? `${statusPill("skip", "需先绑定 SIWC")}<div class="meta">请在 CPA 的 OAuth 登录中绑定 SIWC</div>` : progress ? collectionOutcome(progress) : latestResult(last, siwcVerdict),

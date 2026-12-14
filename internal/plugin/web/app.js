@@ -239,6 +239,7 @@ function showLogin(message) {
     try { sessionStorage.removeItem(KEY_STORE); } catch (_) {}
   }
   resetCatalogCache();
+  pelicanComparisons.clear();
   credentials = [];
   loadError = storageError = "";
   for (const collection of [candySelected, fingerprintSelected, pelicanSelected, siwcSelected, candyExpanded, fingerprintExpanded, pelicanExpanded, siwcExpanded, candyAnswersExpanded, pelicanPages]) collection.clear();
@@ -374,7 +375,7 @@ switchTab(TESTS.includes(savedTab) ? savedTab : "candy");
 
 for (const [test, selection, submit] of [["candy", candySelected, runCandy], ["fingerprint", fingerprintSelected, runFingerprint], ["pelican", pelicanSelected, runPelican], ["siwc", siwcSelected, runSIWC]]) {
   // Each test keeps its own settings, saved by control after the control normalizes its value.
-  $(test + "-toolbar").addEventListener("change", (e) => savePreference(e.target.id, e.target.type === "number" ? e.target.valueAsNumber : e.target.value));
+  $(test + "-toolbar").addEventListener("change", (e) => savePreference(e.target.id === "pelican-variant" ? "pelican-variant-v2" : e.target.id, e.target.type === "number" ? e.target.valueAsNumber : e.target.value));
   $(test + "-toolbar").addEventListener("submit", (e) => {
     e.preventDefault();
     const ids = batchCredentials(selection, test).map((a) => a.id);

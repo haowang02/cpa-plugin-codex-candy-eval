@@ -5,10 +5,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"slices"
+	"strconv"
+	"strings"
 )
 
-// progress is the test a credential is running; a credential runs one test at a time.
+// progress tracks one active test for a credential.
 type progress struct {
+	ID         string `json:"id,omitempty"`
+	Effort     string `json:"effort,omitempty"`
+	Variant    string `json:"variant,omitempty"`
 	Test       string `json:"test"`
 	Model      string `json:"model"`
 	Done       int    `json:"done"`
@@ -17,8 +22,17 @@ type progress struct {
 	cancel     context.CancelFunc
 }
 
-// running maps credential IDs to the test they run, guarded by mu.
-var running = map[string]*progress{}
+type pelicanRunOptions struct{ model, effort, variant string }
+
+type runKey struct {
+	credentialID, test string
+	pelican            pelicanRunOptions
+}
+
+var nextRunID uint64
+
+// running holds active tests, guarded by mu.
+var running = map[runKey]*progress{}
 
 // runRequest selects the credentials a test runs on and its model. ModelCatalog lists the models of the
 // credentials whose model list the page could read.
@@ -27,6 +41,7 @@ type runRequest struct {
 	All           bool                `json:"all"`
 	Model         string              `json:"model"`
 	ModelCatalog  map[string][]string `json:"model_catalog,omitempty"`
+	pelican       pelicanRunOptions
 }
 
 type runSummary struct {
@@ -36,7 +51,7 @@ type runSummary struct {
 	Unchecked int `json:"unchecked,omitempty"`
 }
 
-// startRuns starts test, which takes total steps, on each selected credential that is idle. Credentials
+// startRuns starts test, which takes total steps, on each selected credential not already running it. Credentials
 // whose model list lacks the model get skip instead, which runs with mu held. run goes in a goroutine of its
 // own, with a context that ends when the run is cancelled or the plugin quiesces.
 func startRuns(test string, req runRequest, total int, skip func(id string), run func(ctx context.Context, auth credential, p *progress)) managementResponse {
@@ -58,7 +73,8 @@ func startCredentialRuns(test string, req runRequest, auths []credential, total 
 	}
 	summary := runSummary{}
 	for _, auth := range auths {
-		if running[auth.ID] != nil {
+		key := runKey{credentialID: auth.ID, test: test, pelican: req.pelican}
+		if running[key] != nil {
 			summary.Busy++
 			continue
 		}
@@ -70,20 +86,7 @@ func startCredentialRuns(test string, req runRequest, auths []credential, total 
 			summary.Unchecked++
 		}
 		summary.Started++
-		ctx, cancel := context.WithCancel(runCtx)
-		p := &progress{Test: test, Model: req.Model, Total: total, cancel: cancel}
-		running[auth.ID] = p
-		tasks.Add(1)
-		go func() {
-			defer tasks.Done()
-			defer func() {
-				cancel()
-				mu.Lock()
-				delete(running, auth.ID)
-				mu.Unlock()
-			}()
-			run(ctx, auth, p)
-		}()
+		launchRun(key, auth, req.Model, total, run)
 	}
 	if summary.Skipped > 0 {
 		_ = saveStateLocked()
@@ -91,11 +94,54 @@ func startCredentialRuns(test string, req runRequest, auths []credential, total 
 	return jsonResponse(http.StatusOK, summary)
 }
 
-// cancelResponse stops the tests running on the credentials in body: they send no new requests and abandon
-// those in flight.
+func launchRun(key runKey, auth credential, model string, total int, run func(context.Context, credential, *progress)) {
+	nextRunID++
+	ctx, cancel := context.WithCancel(runCtx)
+	p := &progress{ID: strconv.FormatUint(nextRunID, 10), Test: key.test, Model: model, Effort: key.pelican.effort, Variant: key.pelican.variant, Total: total, cancel: cancel}
+	running[key] = p
+	tasks.Add(1)
+	go func() {
+		defer tasks.Done()
+		defer func() {
+			cancel()
+			mu.Lock()
+			delete(running, key)
+			mu.Unlock()
+		}()
+		run(ctx, auth, p)
+	}()
+}
+
+func activeRunsLocked() (map[string]map[string]*progress, map[string][]*progress) {
+	active := make(map[string]map[string]*progress)
+	pelicans := make(map[string][]*progress)
+	for key, p := range running {
+		if key.test == "pelican" {
+			pelicans[key.credentialID] = append(pelicans[key.credentialID], p)
+			continue
+		}
+		if active[key.credentialID] == nil {
+			active[key.credentialID] = make(map[string]*progress)
+		}
+		active[key.credentialID][key.test] = p
+	}
+	for _, group := range pelicans {
+		slices.SortFunc(group, func(a, b *progress) int {
+			if len(a.ID) != len(b.ID) {
+				return len(a.ID) - len(b.ID)
+			}
+			return strings.Compare(a.ID, b.ID)
+		})
+	}
+	return active, pelicans
+}
+
+// cancelResponse stops a specific run, a test type, or all tests on selected credentials.
 func cancelResponse(body []byte) managementResponse {
 	var req struct {
 		CredentialIDs []string `json:"credential_ids"`
+		Test          string   `json:"test"`
+		RunID         string   `json:"run_id"`
 	}
 	if json.Unmarshal(body, &req) != nil {
 		return jsonError(http.StatusBadRequest, "请求格式错误")
@@ -103,8 +149,8 @@ func cancelResponse(body []byte) managementResponse {
 	mu.Lock()
 	defer mu.Unlock()
 	count := 0
-	for id, p := range running {
-		if slices.Contains(req.CredentialIDs, id) {
+	for key, p := range running {
+		if slices.Contains(req.CredentialIDs, key.credentialID) && (req.Test == "" || req.Test == key.test) && (req.RunID == "" || req.RunID == p.ID) {
 			p.Cancelling = true
 			p.cancel()
 			count++
