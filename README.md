@@ -108,5 +108,5 @@ plugins:
 ## 致谢
 
 - [codex-candy-eval](https://github.com/haowang02/codex-candy-eval)
-- [LM Fingerpoint Detector](https://github.com/Ikaleio/lm-detector) — 指纹检测使用的数字指纹归因算法与参考库（MIT）
+- [Dubias](https://github.com/Ikaleio/dubias) — 指纹检测使用的数字指纹归因算法与参考库（MIT）
 - [LINUX DO](https://linux.do/) - 新的理想型社区

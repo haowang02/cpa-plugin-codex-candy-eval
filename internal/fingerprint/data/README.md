@@ -1,8 +1,9 @@
-# LM Fingerpoint Detector
+# Dubias
 
 The scoring code and embedded data are pinned to
-[Ikaleio/lm-detector at 33fb43f2](https://github.com/Ikaleio/lm-detector/tree/33fb43f26670be0ed7817ab13e5c4c4731ccb76a)
+[Ikaleio/dubias at dbd87fdc](https://github.com/Ikaleio/dubias/tree/dbd87fdc57e20a7f4409e54f24009154968ee680)
 under the MIT license. The plugin embeds the license in its management page.
+Each detection record stores the detector binary's SHA-256.
 
 - `shared_detector.bin` and `enrollment-suite.json` come from upstream `data/`.
 - `models.json` contains the metadata used by the detector. Generate it from the same
@@ -13,5 +14,18 @@ under the MIT license. The plugin embeds the license in its management page.
     data/unified_bank.json > models.json
   ```
 
-The conformance cases in `../testdata/analyze.json` come from
-`sdk/conformance/analyze.json`. Each record stores the detector binary's SHA-256.
+Generate `../testdata/analyze.json` from the same checkout. Keep the fields used
+by the plugin, which omits the default `scored` decision and the display name
+when there is no prediction.
+
+```sh
+jq '[.cases[] | select(.name == "scored-claude-haiku-4.5" or .name == "partial-two" or
+    .name == "truncated" or .name == "partial-issue-40" or .name == "not-model-sorted")
+  | {name, outputs, expected: (.expected
+    | {decision, prediction, prediction_name, family_prediction_name, probability,
+       used_outputs, sequence, results, diagnostics}
+    | if .decision == "scored" then del(.decision)
+      elif .decision == "not_model" then del(.prediction_name) else . end
+    | del(.diagnostics[].raw_out_of_range_count))}]' \
+  sdk/conformance/analyze.json > analyze.json
+```
