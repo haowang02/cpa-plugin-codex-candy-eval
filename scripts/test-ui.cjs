@@ -46,7 +46,6 @@ const context = vm.createContext({
 });
 let source = ['vendor/markdown-it.min.js', 'vendor/markdown-it-cjk-friendly.min.js', 'vendor/texmath.js', 'vendor/temml.min.js', 'storage.js', 'host.js', 'providers.js', 'credentials.js', 'catalog.js', 'components.js', 'candy.js', 'siwc.js', 'fingerprint.js', 'pelican.js', 'app.js']
   .map(file => webFile(file).split('// Events and initialization.')[0]).join('\n');
-source = source.replace('/*FINGERPRINT_CONFIG*/{}', JSON.stringify({requests:3,aliases:{'gpt-6.1-sol':'gpt-6-astra'}}));
 source = source.replace('/*PELICAN_VARIANTS*/[]', JSON.stringify([{id:'original',label:'原版',prompt:'p'},{id:'all-in-one',label:'多合一版',prompt:'q'}]));
 vm.runInContext(source, context);
 const run = code => vm.runInContext(code, context);
@@ -236,8 +235,8 @@ const stableID = (kind, parts) => kind + ':' + crypto.createHash('sha256').updat
   assert(run(`fingerprintOutcome({status:'cancelled'})`).includes('测试已停止'));
   assert(!run(`fingerprintOutcome({status:'failed',error:'<error>'})`).includes('&lt;error&gt;'), 'raw failures belong in the detail dialog, not the result table');
   assert(run(`fingerprintOutcome({status:'completed',attribution:{prediction:'gpt-test',prediction_name:'gpt-test',family_prediction_name:'GPT',used_outputs:3,probability:0.834}})`).includes('83.4%'));
-  assert.equal(run(`fingerprintComparison({status:'completed',model:'openai/GPT-6.1-sol',attribution:{prediction:'gpt-6-astra'}}).tone`), 'ok', 'gpt-6.1-sol shares the gpt-6-astra candidate');
-  assert.equal(run(`fingerprintComparison({status:'completed',model:'constructor',attribution:{prediction:'other-model'}}).tone`), 'warn');
+  assert.equal(run(`fingerprintComparison({status:'completed',model:'openai/GPT-6.1-sol',model_match:true,attribution:{prediction:'gpt-6-astra'}}).tone`), 'ok', 'use the comparison saved with the detection');
+  assert.equal(run(`fingerprintComparison({status:'completed',model:'deepseek-flash',model_match:false,attribution:{prediction:'deepseek-v4.1-flash-1017'}}).tone`), 'warn');
   assert.equal(run(`fingerprintComparison({status:'cancelled',model:'gpt-test',attribution:{prediction:'gpt-test'}}).tone`), 'neutral');
   const notModel = run(`fingerprintOutcome({status:'completed',model:'gpt-test',attribution:{decision:'not_model',prediction:'',probability:null,used_outputs:3}})`);
   assert(notModel.includes('不像语言模型回答') && !notModel.includes('fingerprint-probability'));

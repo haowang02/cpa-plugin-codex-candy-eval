@@ -20,18 +20,32 @@ func TestUpstreamParity(t *testing.T) {
 			Text          string
 			ExpectedCount int `json:"expected_count"`
 		}
-		Expected Attribution
+		Expected *Attribution
 	}
 	if err := json.Unmarshal(raw, &cases); err != nil {
 		t.Fatal(err)
 	}
+	if sharedDetector.rerank == nil || !sharedDetector.rerank.transitions {
+		t.Fatal("expected a detector with transition-aware reranking")
+	}
 	for _, tc := range cases {
 		t.Run(tc.Name, func(t *testing.T) {
+			t.Parallel()
 			replies := make([]Reply, len(tc.Outputs))
 			for i, output := range tc.Outputs {
 				replies[i] = Prepare(output.Text, output.ExpectedCount)
 			}
-			got, want := Analyze(replies), tc.Expected
+			got, err := Analyze(replies)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := tc.Expected
+			if want == nil {
+				if got != nil {
+					t.Fatal("expected no attribution")
+				}
+				return
+			}
 			if got == nil || got.Decision != want.Decision || got.Prediction != want.Prediction ||
 				got.PredictionName != want.PredictionName || got.FamilyPrediction != want.FamilyPrediction ||
 				got.Used != want.Used || !slices.Equal(got.Diagnostics, want.Diagnostics) || len(got.Results) != len(want.Results) {
@@ -68,10 +82,24 @@ func checkNumber(t *testing.T, label string, got, want *float64) {
 }
 
 func TestReplyPreparation(t *testing.T) {
-	if got := parseNumbers("生成 300 个：1, 22, 355, 0, 356, 99。完成 4"); !slices.Equal(got, []int{1, 22, 355, 99}) {
+	if got := ParseNumbers("生成 300 个：1, 22, 355, 0, 356, 99。完成 4"); !slices.Equal(got, []int{1, 22, 355, 99}) {
 		t.Fatalf("parsed %v", got)
 	}
 	if Prepare(strings.Repeat("42,", 164), 300).Valid() || !Prepare(strings.Repeat("42,", 165), 300).Valid() {
 		t.Fatal("expected a minimum of 165 numbers for a challenge of 300")
+	}
+}
+
+func TestNearbyPairThreshold(t *testing.T) {
+	// The initial run gives 21 or 24 close pairs out of 294, on either side of 8%.
+	for _, repeated := range []int{9, 10} {
+		numbers := make([]int, 100)
+		for i := range numbers {
+			numbers[i] = 1 + 70*(max(0, i-repeated+1)%5)
+		}
+		got, err := Analyze([]Reply{Prepare(joinNumbers(numbers), len(numbers))})
+		if err != nil || got == nil || got.Sequence.ModelLike != (repeated == 9) {
+			t.Fatalf("%d repeated numbers: got %+v, err %v", repeated, got, err)
+		}
 	}
 }

@@ -1,20 +1,14 @@
 "use strict";
-const FINGERPRINT_CONFIG = /*FINGERPRINT_CONFIG*/{};
+const FINGERPRINT_REQUESTS = /*FINGERPRINT_REQUESTS*/3;
 const fingerprintSelected = new Set();
 const fingerprintExpanded = new Set();
-const fingerprintConcurrency = () => boundedInput("fingerprint-concurrency", FINGERPRINT_CONFIG.requests, FINGERPRINT_CONFIG.requests);
-
-// The candidate a model name stands for, as fingerprintModelID compares them on the server.
-function fingerprintModelID(model) {
-  const id = String(model || "").trim().toLowerCase().split("/").pop();
-  return Object.hasOwn(FINGERPRINT_CONFIG.aliases, id) ? FINGERPRINT_CONFIG.aliases[id] : id;
-}
+const fingerprintConcurrency = () => boundedInput("fingerprint-concurrency", FINGERPRINT_REQUESTS, FINGERPRINT_REQUESTS);
 
 function fingerprintComparison(r) {
   const a = r?.attribution;
   if (!a || !["completed", "partial"].includes(r.status)) return { tone: "neutral", symbol: "chart", label: "" };
   if (a.decision === "not_model") return { tone: "warn", symbol: "circle-alert", label: "不像语言模型回答" };
-  return fingerprintModelID(r.model) === fingerprintModelID(a.prediction)
+  return r.model_match
     ? { tone: "ok", symbol: "circle-check", label: "与测试模型一致" }
     : { tone: "warn", symbol: "shuffle", label: "与测试模型不一致" };
 }
@@ -50,7 +44,7 @@ function renderFingerprintRow(a) {
 function renderFingerprint() {
   renderSelection("fingerprint", fingerprintSelected, "测试");
   const selected = selectedCredentials(fingerprintSelected).filter(availableCredential);
-  $("fingerprint-cost").textContent = `每个凭证 ${FINGERPRINT_CONFIG.requests} 次请求（失败或数字不足时重试）${selected.length ? ` · 已选 ${selected.length} 个，共 ${FINGERPRINT_CONFIG.requests * selected.length} 次` : ""}`;
+  $("fingerprint-cost").textContent = `每个凭证 ${FINGERPRINT_REQUESTS} 次请求（失败或数字不足时重试）${selected.length ? ` · 已选 ${selected.length} 个，共 ${FINGERPRINT_REQUESTS * selected.length} 次` : ""}`;
   $("fingerprint-clear").disabled = pending || !credentials.some((a) => a.fingerprints.length);
   renderList("fingerprint", renderFingerprintRow);
 }
@@ -63,8 +57,8 @@ function runFingerprint(body) {
 function fingerprintResultHTML(r) {
   const a = r.attribution, comparison = fingerprintComparison(r), scored = a.probability != null;
   if (a.decision === "not_model") return `${fingerprintOutcome(r)}<p class="detail-note">评分会检查相邻数字的变化，以及最多相隔三位的数字有多接近。程序生成、排序或打乱顺序的数字可能触发这项判定。</p>`;
-  return `<dl class="fingerprint-summary ${comparison.tone}"><div><dt>${comparison.label ? `${icon(comparison.symbol)}${comparison.label}` : "最接近的模型"}</dt><dd class="mono">${esc(a.prediction_name)}${scored ? `<small>${fmtPercent(a.probability)}</small>` : ""}</dd></div><div><dt>模型家族</dt><dd>${esc(a.family_prediction_name)}</dd></div><div><dt>有效回答</dt><dd class="mono">${a.used_outputs} / ${FINGERPRINT_CONFIG.requests}</dd></div></dl>
-    <div class="fingerprint-heading"><h3>候选模型排行</h3><span class="meta">${scored ? "归因概率" : "有效回答不足三条，不计算归因概率"}</span></div>
+  return `<dl class="fingerprint-summary ${comparison.tone}"><div><dt>${comparison.label ? `${icon(comparison.symbol)}${comparison.label}` : "最接近的模型"}</dt><dd class="mono">${esc(a.prediction_name)}${scored ? `<small>${fmtPercent(a.probability)}</small>` : ""}</dd></div><div><dt>模型家族</dt><dd>${esc(a.family_prediction_name)}</dd></div><div><dt>有效回答</dt><dd class="mono">${a.used_outputs} / ${FINGERPRINT_REQUESTS}</dd></div></dl>
+    <div class="fingerprint-heading"><h3>候选模型排行</h3><span class="meta">${scored ? "归因概率" : a.decision === "partial" ? "有效回答不足三条，不计算归因概率" : "未校准，不计算归因概率"}</span></div>
     <div class="fingerprint-ranking">${(a.results || []).map((c, i) => `<div class="fingerprint-rank"><span class="meta mono">${String(i + 1).padStart(2, "0")}</span><span class="mono fingerprint-rank-name">${esc(c.display_name)}</span><div class="fingerprint-bar" aria-hidden="true"><span style="width:${Math.max(0, Math.min(100, (c.probability || 0) * 100))}%"></span></div><span class="mono">${fmtPercent(c.probability)}</span></div>`).join("")}</div>`;
 }
 
@@ -84,8 +78,8 @@ function showFingerprintDetail(r) {
 }
 
 function initializeFingerprint() {
-  $("fingerprint-concurrency").max = FINGERPRINT_CONFIG.requests;
-  $("fingerprint-concurrency").value = preference("fingerprint-concurrency", FINGERPRINT_CONFIG.requests);
+  $("fingerprint-concurrency").max = FINGERPRINT_REQUESTS;
+  $("fingerprint-concurrency").value = preference("fingerprint-concurrency", FINGERPRINT_REQUESTS);
   $("fingerprint-concurrency").value = fingerprintConcurrency();
   $("fingerprint-model").addEventListener("change", renderFingerprint);
   $("fingerprint-concurrency").addEventListener("change", () => { $("fingerprint-concurrency").value = fingerprintConcurrency(); });

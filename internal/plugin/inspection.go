@@ -107,10 +107,10 @@ func inspectionResponse(test string) managementResponse {
 			})
 		case "fingerprint":
 			found, degraded := inspected(records.Fingerprints[auth.ID], latest.started, func(r fingerprintRecord) (bool, bool) {
-				if r.Attribution == nil || (r.Status != "completed" && r.Status != "partial") {
+				if r.ModelMatch == nil || (r.Status != "completed" && r.Status != "partial") {
 					return false, false
 				}
-				return true, fingerprintModelID(r.Model) != fingerprintModelID(r.Attribution.Prediction)
+				return true, !*r.ModelMatch
 			})
 			item.Records, item.Degraded = summaries(found), degraded
 		}

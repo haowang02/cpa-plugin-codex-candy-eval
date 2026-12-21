@@ -53,7 +53,7 @@ func TestFingerprintRunAndPersistence(t *testing.T) {
 	}
 	tasks.Wait()
 	r := records.Fingerprints["a"][0]
-	if calls.Load() != 5 || r.Status != "partial" || r.Attribution.Decision != "partial" || r.Attribution.Prediction == "" || r.Attribution.Used != 2 || len(r.Samples) != 3 ||
+	if calls.Load() != 5 || r.Status != "partial" || r.ModelMatch == nil || *r.ModelMatch || r.Attribution.Decision != "partial" || r.Attribution.Prediction == "" || r.Attribution.Used != 2 || len(r.Samples) != 3 ||
 		r.Samples[0].Attempts != modelAttempts || r.Samples[0].Error != "有效数字不足" || r.Samples[0].Text != "无法回答" ||
 		r.DetectorRevision != fingerprint.Revision || r.Concurrency != 1 || r.InputTokens != 60 || r.OutputTokens != 15 || r.ReasoningTokens != 5 {
 		t.Fatalf("result=%+v calls=%d", r, calls.Load())
@@ -83,6 +83,35 @@ func TestFingerprintRunAndPersistence(t *testing.T) {
 	}
 	if clearRecordsResponse("fingerprint").StatusCode != 200 || len(records.Fingerprints) != 0 || len(records.Pelicans["a"]) != 1 {
 		t.Fatal("fingerprint clear affected other records")
+	}
+}
+
+func TestFingerprintModelMatch(t *testing.T) {
+	s := emptyState()
+	for _, tc := range []struct{ model, prediction string }{
+		{"vendor/DeepSeek-Flash", "deepseek-v4.1-flash-1214"},
+		{"deepseek-flash", "deepseek-v4.1-flash-1017"},
+		{"openai/GPT-6.1-sol", "gpt-6-astra"},
+	} {
+		r := fingerprintRecord{record: record{Model: tc.model}, Attribution: &fingerprint.Attribution{Prediction: tc.prediction}}
+		r.compareModel(deepseekFlash)
+		s.Fingerprints.add("a", r)
+	}
+	// A record written before the verdict was saved uses the previous alias.
+	s.Fingerprints.add("a", fingerprintRecord{record: record{Model: "deepseek-flash"}, Attribution: &fingerprint.Attribution{Prediction: "deepseek-v4.1-flash-1017"}})
+	data, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, _, err := readState(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, false, true, true} {
+		r := loaded.Fingerprints["a"][i].summary()
+		if r.ModelMatch == nil || *r.ModelMatch != want {
+			t.Errorf("record %d: %s vs %s, want match=%t", i, r.Model, r.Attribution.Prediction, want)
+		}
 	}
 }
 

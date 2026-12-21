@@ -75,7 +75,7 @@ func TestPage(t *testing.T) {
 	page := string(uiHTML)
 	variants, _ := json.Marshal(pelicanVariants)
 	for _, want := range []string{"版本 v" + pluginVersion, "<code>" + html.EscapeString(candyPrompt) + "</code>", "PELICAN_VARIANTS = " + string(variants) + ";",
-		`"requests":3`, `"gpt-6.1-sol":"gpt-6-astra"`, fingerprint.License} {
+		"FINGERPRINT_REQUESTS = 3;", fingerprint.License} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page lacks %q", want)
 		}

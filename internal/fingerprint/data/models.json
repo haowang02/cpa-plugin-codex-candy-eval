@@ -1,5 +1,6 @@
 {
-  "built_at": "2026-12-11T19:13:40.366Z",
+  "revision": "a948d008d14359abe101cb0945b7f27c524a62ba",
+  "built_at": "2026-12-18T17:45:14.810Z",
   "models": [
     {
       "id": "claude-haiku-4.5",
@@ -321,7 +322,7 @@
       "display_name": "gpt-6-astra/6.1-sol",
       "family": "gpt",
       "family_name": "GPT",
-      "response_count": 72
+      "response_count": 216
     },
     {
       "id": "gpt-5.4",
@@ -443,20 +444,6 @@
       "response_count": 36
     },
     {
-      "id": "openpangu-2.0-flash",
-      "display_name": "openpangu-2.0-flash",
-      "family": "openpangu",
-      "family_name": "openPangu",
-      "response_count": 36
-    },
-    {
-      "id": "openpangu-2.0-pro",
-      "display_name": "openpangu-2.0-pro",
-      "family": "openpangu",
-      "family_name": "openPangu",
-      "response_count": 36
-    },
-    {
       "id": "muse-ember",
       "display_name": "muse-ember",
       "family": "muse",
@@ -496,14 +483,14 @@
       "display_name": "gpt-6.2-sol",
       "family": "gpt",
       "family_name": "GPT",
-      "response_count": 36
+      "response_count": 108
     },
     {
       "id": "gpt-6.2-astra",
       "display_name": "gpt-6.2-astra",
       "family": "gpt",
       "family_name": "GPT",
-      "response_count": 36
+      "response_count": 108
     },
     {
       "id": "gemini-4-neon",
@@ -587,7 +574,21 @@
       "display_name": "gpt-6.3-astra",
       "family": "gpt",
       "family_name": "GPT",
+      "response_count": 108
+    },
+    {
+      "id": "deepseek-v4.1-flash-1214",
+      "display_name": "deepseek-v4.1-flash-1214",
+      "family": "deepseek",
+      "family_name": "DeepSeek",
       "response_count": 36
+    },
+    {
+      "id": "gemini-helium",
+      "display_name": "gemini-helium",
+      "family": "gemini",
+      "family_name": "Gemini",
+      "response_count": 144
     }
   ]
 }

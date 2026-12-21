@@ -49,6 +49,12 @@ func readState(data []byte) (s state, version int, err error) {
 	}
 	s.SchemaVersion = stateSchemaVersion
 	s.Candies, s.Fingerprints, s.Pelicans = recent(s.Candies), recent(s.Fingerprints), recent(s.Pelicans)
+	// Records through v0.4.8 used the 1017 alias and did not store the comparison.
+	for _, history := range s.Fingerprints {
+		for i := range history {
+			history[i].compareModel("deepseek-v4.1-flash-1017")
+		}
+	}
 	s.SIWC = recent(s.SIWC)
 	return s, version, err
 }

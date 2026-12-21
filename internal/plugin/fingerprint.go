@@ -16,18 +16,17 @@ import (
 const (
 	fingerprintGlobalConcurrency = 6
 	fingerprintMaxText           = 64000
+	deepseekFlash                = "deepseek-v4.1-flash-1214"
 )
 
-var fingerprintAliases = map[string]string{
-	"gpt-6.1-sol":    "gpt-6-astra",
-	"deepseek-flash": "deepseek-v4.1-flash-1017",
-}
-
-func fingerprintModelID(model string) string {
+func fingerprintModelID(model, flash string) string {
 	model = strings.ToLower(strings.TrimSpace(model))
 	model = model[strings.LastIndex(model, "/")+1:]
-	if alias, ok := fingerprintAliases[model]; ok {
-		return alias
+	switch model {
+	case "gpt-6.1-sol":
+		return "gpt-6-astra"
+	case "deepseek-flash":
+		return flash
 	}
 	return model
 }
@@ -43,10 +42,20 @@ type fingerprintSample struct {
 
 type fingerprintRecord struct {
 	record
+	ModelMatch       *bool                    `json:"model_match,omitempty"`
 	DetectorRevision string                   `json:"detector_revision"`
 	Concurrency      int                      `json:"concurrency,omitempty"`
 	Samples          []fingerprintSample      `json:"samples"`
 	Attribution      *fingerprint.Attribution `json:"attribution,omitempty"`
+}
+
+// Save the verdict with the ranking so a change to a rolling alias cannot relabel past runs.
+func (r *fingerprintRecord) compareModel(flash string) {
+	if r.Attribution == nil || r.ModelMatch != nil {
+		return
+	}
+	matched := fingerprintModelID(r.Model, flash) == fingerprintModelID(r.Attribution.Prediction, flash)
+	r.ModelMatch = &matched
 }
 
 func (r fingerprintRecord) summary() fingerprintRecord {
@@ -143,8 +152,12 @@ func runFingerprint(ctx context.Context, auth credential, req fingerprintRunRequ
 			r.usage.add(result.usage)
 		}
 	}
-	r.Attribution = fingerprint.Analyze(replies)
+	var err error
+	r.Attribution, err = fingerprint.Analyze(replies)
+	r.compareModel(deepseekFlash)
 	switch {
+	case err != nil:
+		r.Status, r.Error = "failed", "指纹评分失败："+err.Error()
 	case r.Attribution == nil:
 		r.Status, r.Error = "failed", "未采集到有效数字序列"
 		if n := len(r.Samples); n > 0 && r.Samples[n-1].Error != "" {

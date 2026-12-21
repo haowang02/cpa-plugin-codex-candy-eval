@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"html"
+	"strconv"
 	"strings"
 
 	"cpa-codex-candy-eval/internal/fingerprint"
@@ -67,8 +68,7 @@ var fingerprintScript string
 var pelicanScript string
 
 var uiHTML = func() []byte {
-	config, _ := json.Marshal(map[string]any{"requests": fingerprint.ChallengeCount, "aliases": fingerprintAliases})
-	fingerprintUI := strings.Replace(fingerprintScript, `/*FINGERPRINT_CONFIG*/{}`, string(config), 1)
+	fingerprintUI := strings.Replace(fingerprintScript, `/*FINGERPRINT_REQUESTS*/3`, strconv.Itoa(fingerprint.ChallengeCount), 1)
 	variants, _ := json.Marshal(pelicanVariants)
 	pelican := strings.Replace(pelicanScript, `/*PELICAN_VARIANTS*/[]`, string(variants), 1)
 	return []byte(strings.NewReplacer(
