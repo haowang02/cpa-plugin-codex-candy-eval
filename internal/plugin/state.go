@@ -37,12 +37,13 @@ type state struct {
 	SchemaVersion int                        `json:"schema_version"`
 	Candies       history[candyRecord]       `json:"candies"`
 	Fingerprints  history[fingerprintRecord] `json:"fingerprints"`
+	Audios        history[audioRecord]       `json:"audios"`
 	Pelicans      history[pelicanRecord]     `json:"pelicans"`
 	SIWC          history[siwcRecord]        `json:"siwc"`
 }
 
 func emptyState() state {
-	return state{SchemaVersion: stateSchemaVersion, Candies: history[candyRecord]{}, Fingerprints: history[fingerprintRecord]{}, Pelicans: history[pelicanRecord]{}, SIWC: history[siwcRecord]{}}
+	return state{SchemaVersion: stateSchemaVersion, Candies: history[candyRecord]{}, Fingerprints: history[fingerprintRecord]{}, Audios: history[audioRecord]{}, Pelicans: history[pelicanRecord]{}, SIWC: history[siwcRecord]{}}
 }
 
 // record is what the records of every test have.
@@ -181,6 +182,8 @@ func clearRecordsResponse(test string) managementResponse {
 		records.Candies = history[candyRecord]{}
 	case "fingerprint":
 		records.Fingerprints = history[fingerprintRecord]{}
+	case "audio":
+		records.Audios = history[audioRecord]{}
 	case "pelican":
 		records.Pelicans = history[pelicanRecord]{}
 	case "all":

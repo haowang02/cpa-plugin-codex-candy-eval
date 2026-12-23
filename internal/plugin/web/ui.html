@@ -28,6 +28,7 @@
         <div class="tabs" role="tablist" aria-label="测试类型">
           <button id="tab-candy" class="tab" role="tab" aria-selected="true" aria-controls="candy-panel" type="button">糖果题</button>
           <button id="tab-fingerprint" class="tab" role="tab" aria-selected="false" aria-controls="fingerprint-panel" tabindex="-1" type="button">指纹检测</button>
+          <button id="tab-audio" class="tab" role="tab" aria-selected="false" aria-controls="audio-panel" tabindex="-1" type="button">音频检测</button>
           <button id="tab-pelican" class="tab" role="tab" aria-selected="false" aria-controls="pelican-panel" tabindex="-1" type="button">画鹈鹕</button>
           <button id="tab-siwc" class="tab" role="tab" aria-selected="false" aria-controls="siwc-panel" tabindex="-1" type="button">SIWC 检测</button>
         </div>
@@ -84,6 +85,17 @@
         </form>
         <div class="legend"><span id="fingerprint-cost"></span></div>
         <section id="fingerprint-credentials" class="card"></section>
+      </section>
+      <section id="audio-panel" role="tabpanel" aria-labelledby="tab-audio" hidden>
+        <div class="panel-intro">
+          <p>向所选模型发送一段长短不一的蜂鸣，检查实际响应的模型能否听到。GPT 模型中只有 <span class="mono">gpt-6.3-astra</span> 支持音频输入。</p>
+        </div>
+        <form id="audio-toolbar" class="card toolbar">
+          <label class="field"><span class="field-label">模型</span><span class="native-select"><select id="audio-model"></select></span></label>
+          <button id="audio-run-batch" class="btn" type="submit" disabled>测试全部</button>
+        </form>
+        <div class="legend"><span>每个凭证 1 次请求，插件不重试。</span></div>
+        <section id="audio-credentials" class="card"></section>
       </section>
       <section id="pelican-panel" role="tabpanel" aria-labelledby="tab-pelican" hidden>
         <div class="panel-intro">
@@ -157,6 +169,7 @@
   <script>/*CANDY_SCRIPT*/</script>
   <script>/*SIWC_SCRIPT*/</script>
   <script>/*FINGERPRINT_SCRIPT*/</script>
+  <script>/*AUDIO_SCRIPT*/</script>
   <script>/*PELICAN_SCRIPT*/</script>
   <script>/*APP_SCRIPT*/</script>
 </body>

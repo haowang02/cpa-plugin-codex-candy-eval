@@ -124,6 +124,6 @@ function setCredentialFilter(change) {
     credentialFilter[name] = value;
     savePreference("credential-filter." + name, value);
   }
-  for (const selection of [candySelected, fingerprintSelected, pelicanSelected, siwcSelected]) selection.clear();
+  for (const selection of [candySelected, fingerprintSelected, audioSelected, pelicanSelected, siwcSelected]) selection.clear();
   render();
 }

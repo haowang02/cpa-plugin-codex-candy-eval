@@ -10,16 +10,21 @@ import (
 
 // stateSchemaVersion is the layout of the state file the plugin writes. Files without schema_version are
 // version 0.
-const stateSchemaVersion = 3
+const stateSchemaVersion = 4
 
 // stateMigrations[v] upgrades the raw JSON of a state file from schema v to v+1.
 var stateMigrations = []func(file map[string]json.RawMessage) error{
 	migrateUnversionedState,
 	addPelicanVariants,
-	func(file map[string]json.RawMessage) error {
-		file["siwc"] = json.RawMessage(`{}`)
+	addHistory("siwc"),
+	addHistory("audios"),
+}
+
+func addHistory(name string) func(map[string]json.RawMessage) error {
+	return func(file map[string]json.RawMessage) error {
+		file[name] = json.RawMessage(`{}`)
 		return nil
-	},
+	}
 }
 
 // readState decodes a state file of the current or an older schema, and returns the file's own version.
@@ -55,7 +60,7 @@ func readState(data []byte) (s state, version int, err error) {
 			history[i].compareModel("deepseek-v4.1-flash-1017")
 		}
 	}
-	s.SIWC = recent(s.SIWC)
+	s.SIWC, s.Audios = recent(s.SIWC), recent(s.Audios)
 	return s, version, err
 }
 

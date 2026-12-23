@@ -44,7 +44,7 @@ const context = vm.createContext({
     setItem(key, value) { if (storageBlocked) throw new Error('Storage unavailable'); storageWrites++; browserStorage.set(key, value); },
   },
 });
-let source = ['vendor/markdown-it.min.js', 'vendor/markdown-it-cjk-friendly.min.js', 'vendor/texmath.js', 'vendor/temml.min.js', 'storage.js', 'host.js', 'providers.js', 'credentials.js', 'catalog.js', 'components.js', 'candy.js', 'siwc.js', 'fingerprint.js', 'pelican.js', 'app.js']
+let source = ['vendor/markdown-it.min.js', 'vendor/markdown-it-cjk-friendly.min.js', 'vendor/texmath.js', 'vendor/temml.min.js', 'storage.js', 'host.js', 'providers.js', 'credentials.js', 'catalog.js', 'components.js', 'candy.js', 'siwc.js', 'fingerprint.js', 'audio.js', 'pelican.js', 'app.js']
   .map(file => webFile(file).split('// Events and initialization.')[0]).join('\n');
 source = source.replace('/*PELICAN_VARIANTS*/[]', JSON.stringify([{id:'original',label:'原版',prompt:'p'},{id:'all-in-one',label:'多合一版',prompt:'q'}]));
 vm.runInContext(source, context);
@@ -211,10 +211,10 @@ const stableID = (kind, parts) => kind + ':' + crypto.createHash('sha256').updat
   run(`credentials = []`);
 
   assert.equal(run(`HIDDEN_MODEL('vendor/IMAGE-preview')`), true);
-  run(`initializeCandy(); catalogCache.models = {time:Date.now(),ids:['prefix/model','gpt-5.6-sol','claude-sonnet','gpt-6.1-sol']}; fillModels()`);
-  assert.equal(element('candy-model').value, 'gpt-6.1-sol');
+  run(`initializeCandy(); catalogCache.models = {time:Date.now(),ids:['prefix/model','gpt-5.6-sol','claude-sonnet','gpt-6.3-astra']}; fillModels()`);
+  assert.equal(element('candy-model').value, 'gpt-6.3-astra');
   assert.equal(element('candy-effort').value, 'low');
-  assert.equal(element('candy-model').innerHTML, '<option value="gpt-6.1-sol">gpt-6.1-sol</option><option value="gpt-5.6-sol">gpt-5.6-sol</option><option value="claude-sonnet">claude-sonnet</option><option value="prefix/model">prefix/model</option>');
+  assert.equal(element('candy-model').innerHTML, '<option value="gpt-6.3-astra">gpt-6.3-astra</option><option value="gpt-5.6-sol">gpt-5.6-sol</option><option value="claude-sonnet">claude-sonnet</option><option value="prefix/model">prefix/model</option>');
   assert.equal(element('fingerprint-model').innerHTML, element('candy-model').innerHTML);
   const sortedModels = ['gpt-6.1-astra','gpt-6.1-sol','gpt-6.1-terra','gpt-6.1-luna','gpt-6-astra','gpt-6-sol','gpt-6-terra','gpt-6-luna','gpt-5.6-sol','codex-auto-review(high)','codex-auto-review','claude-sonnet-4.6','claude-opus-4.6','claude-opus-4.5','gemini-pro','qwen'];
   assert.deepEqual(plain(run(`${JSON.stringify([...sortedModels].reverse())}.sort(compareModels)`)), sortedModels);
@@ -267,13 +267,15 @@ const stableID = (kind, parts) => kind + ':' + crypto.createHash('sha256').updat
     const markup = run(`${renderer}(${JSON.stringify(historyCredential)})`);
     assert.equal((markup.match(/<article class="history-card">/g) || []).length, 2);
     assert(markup.includes('aria-label="推理 Token 89"') && !markup.includes('<model>'));
-    assert(run(`${renderer}(${JSON.stringify({...historyCredential,siwc:[],candies:[],fingerprints:[]})})`).includes('暂无记录'));
+    assert(run(`${renderer}(${JSON.stringify({...historyCredential,siwc:[],audios:[],candies:[],fingerprints:[]})})`).includes('暂无记录'));
   }
   const historyMarkup = (r) => run(`historyCard(${JSON.stringify(r)}, '')`);
   assert(historyMarkup({duration_ms:1200,input_tokens:null}).includes('输入 Token —'));
   const zeroCard = historyMarkup({duration_ms:0,input_tokens:0,output_tokens:0,reasoning_tokens:0});
   assert(zeroCard.includes('输入 Token 0') && !zeroCard.includes('推理 Token') && !zeroCard.includes('重试'));
   assert(historyMarkup({duration_ms:0,attempts:3}).includes('aria-label="重试 2 次"'));
+  const audioRow = run(`audioExpanded.add('audio'); renderAudioRow({id:'audio',name:'Test',source:'auth_files',provider:'codex',audios:[{...${JSON.stringify(historyRecord)},status:'unheard',answer:'<b>'},{...${JSON.stringify(historyRecord)},status:'unsupported',answer:''}]})`);
+  assert(audioRow.includes('没听到') && audioRow.includes('&lt;b&gt;') && (audioRow.match(/不支持音频/g) || []).length === 2, 'the row shows the latest result, its history every one');
   const stopping = run(`renderFingerprintRow(${JSON.stringify({...historyCredential,running:{test:'fingerprint',cancelling:true,model:'test',done:2,total:3}})})`);
   assert(stopping.includes('正在停止') && /data-fingerprint-cancel="history"[^>]*disabled/.test(stopping));
   assert(!run(`renderCandyRow(${JSON.stringify({...historyCredential,id:'skipped',candies:[{...historyRecord,status:'skipped'}]})})`).includes('输入 Token'));
@@ -323,7 +325,7 @@ const stableID = (kind, parts) => kind + ':' + crypto.createHash('sha256').updat
   assert.doesNotMatch(enableSwitchInput({id:'claude:apikey:1',source:'ai_providers',provider:'claude'}), /\sdisabled(?=[ >])/, 'config API keys are switchable');
   assert.match(enableSwitchInput({id:'openai-compatibility:demo:1',source:'ai_providers',provider:'openai-compatible-demo'}), /\sdisabled(?=[ >])/);
   for (const [renderer, rows, expanded] of [['renderCandyRow','candy-rows','candyExpanded'], ['renderFingerprintRow','fingerprint-rows','fingerprintExpanded']]) {
-    assert(run(`${renderer}({...credentials[0], siwc:[],candies:[], fingerprints:[], pelicans:[]})`).includes('data-credential="free" data-credential-field="disabled"'));
+    assert(run(`${renderer}({...credentials[0], siwc:[],audios:[],candies:[], fingerprints:[], pelicans:[]})`).includes('data-credential="free" data-credential-field="disabled"'));
     if (rows === 'fingerprint-rows') run(`initializeFingerprint()`);
     element(rows).listeners.click({target:{closest: (selector) => selector === 'label' ? {} : selector === '[data-row]' ? {dataset:{row:'free'}} : null}});
     assert.equal(run(`${expanded}.has('free')`), false, 'row controls must not expand history');
@@ -333,7 +335,7 @@ const stableID = (kind, parts) => kind + ':' + crypto.createHash('sha256').updat
     {id:'codex',source:'auth_files',provider:'codex'},
     {id:'claude',source:'ai_providers',provider:'claude'},
     {id:'config',source:'ai_providers',provider:'codex'}
-  ].map(a => ({...a, siwc:[],candies:[], fingerprints:[], pelicans:[]})); renderCredentialFilters(); candySelected.add('claude'); candySelected.add('codex')`);
+  ].map(a => ({...a, siwc:[],audios:[],candies:[], fingerprints:[], pelicans:[]})); renderCredentialFilters(); candySelected.add('claude'); candySelected.add('codex')`);
   assert(element('candy-credential-type').innerHTML.startsWith('<option value="all">全部凭证'));
   assert.equal(element('candy-credential-type').value, 'auth_files:codex');
   assert.deepEqual(plain(run(`selectedCredentials(candySelected).map(a => a.id)`)), ['codex']);
@@ -530,7 +532,7 @@ const stableID = (kind, parts) => kind + ':' + crypto.createHash('sha256').updat
   run(`setNotice('flash', 'Started', 'info')`);
   assert.equal(element('flash').role, 'status');
 
-  const validState = {credentials:[{id:'valid-state',name:'Test',source:'auth_files',provider:'codex',siwc:[],candies:[],fingerprints:[],pelicans:[]}],storage_error:''};
+  const validState = {credentials:[{id:'valid-state',name:'Test',source:'auth_files',provider:'codex',siwc:[],audios:[],candies:[],fingerprints:[],pelicans:[]}],storage_error:''};
   run(`resetCatalogCache(); let finishModels, finishSync, modelsStarted, syncStarted;
     const modelsWaiting = new Promise(resolve => {modelsStarted=resolve});
     const syncWaiting = new Promise(resolve => {syncStarted=resolve});

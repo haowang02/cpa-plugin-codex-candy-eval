@@ -41,6 +41,10 @@ const (
 	answerTimeout    = 10 * time.Minute
 )
 
+func withAnswerLimit(ctx context.Context, limit time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeoutCause(ctx, limit, fmt.Errorf("模型 %d 分钟内未完成回答，已中断请求", int(limit.Minutes())))
+}
+
 // A request is sent at most modelAttempts times. The first retry waits retryDelay, each later one twice as
 // long.
 const modelAttempts = 3
@@ -58,14 +62,13 @@ func askCodex(ctx context.Context, auth credential, model, effort, instructions,
 	if effort == "none" {
 		effort = ""
 	}
-	body, headers := codexTurn(auth.ID, model, effort, instructions, prompt)
-	timeout := fmt.Errorf("模型 %d 分钟内未完成回答，已中断请求", int(limit.Minutes()))
+	body, headers := codexTurn(auth.ID, model, effort, instructions, textPart("user.text", userProvenance, prompt))
 	for delay := retryDelay; ; delay *= 2 {
 		if err = ctx.Err(); err != nil {
 			return
 		}
 		attempts++
-		requestCtx, cancel := context.WithTimeoutCause(ctx, limit, timeout)
+		requestCtx, cancel := withAnswerLimit(ctx, limit)
 		var response modelResponse
 		response, err = executeModel(requestCtx, auth, model, body, headers)
 		cancel()

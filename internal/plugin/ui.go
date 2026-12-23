@@ -64,6 +64,9 @@ var siwcScript string
 //go:embed web/fingerprint.js
 var fingerprintScript string
 
+//go:embed web/audio.js
+var audioScript string
+
 //go:embed web/pelican.js
 var pelicanScript string
 
@@ -89,6 +92,7 @@ var uiHTML = func() []byte {
 		"/*CANDY_SCRIPT*/", candyScript,
 		"/*SIWC_SCRIPT*/", siwcScript,
 		"/*FINGERPRINT_SCRIPT*/", fingerprintUI,
+		"/*AUDIO_SCRIPT*/", audioScript,
 		"/*PELICAN_SCRIPT*/", pelican,
 		"/*APP_SCRIPT*/", appScript,
 	).Replace(uiTemplate))

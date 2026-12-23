@@ -15,15 +15,16 @@
 | --- | --- | --- | --- |
 | [糖果题](#糖果题) | 用一道逻辑题测试模型的推理能力 | 1–10 次 | 10 分钟 |
 | [指纹检测](#指纹检测) | 检查回答特征是否与所选模型相符 | 3 次 | 3 分钟 |
+| [音频检测](#音频检测) | 检查实际响应的模型能否听到音频 | 1 次 | 3 分钟 |
 | [画鹈鹕](#画鹈鹕) | 测试模型按要求绘图和制作动画的能力 | 1 次 | 10 分钟 |
 | [SIWC 检测](#siwc-检测) | 检查账号通过 SIWC 调用模型时是否受限 | 1 次简短请求 | 1 分钟 |
 
-表中次数不含重试。除 SIWC 检测外，每次请求的输入量约为 1.4 万 Token。
+表中次数不含重试。除 SIWC 检测外，每次请求的输入量约为 1.1 万 Token。
 
 <details>
 <summary>重试规则</summary>
 
-遇到临时故障或无效回答时，插件最多重试 2 次。SIWC 检测不重试。凭证冷却、额度用尽或糖果题答错时也不重试。
+遇到临时故障或无效回答时，插件最多重试 2 次。SIWC 检测和音频检测不重试。凭证冷却、额度用尽或糖果题答错时也不重试。
 
 耗时和 Token 用量包含重试。CPA 自身的重试次数由其配置决定。
 
@@ -62,7 +63,7 @@ irm https://raw.githubusercontent.com/haowang02/cpa-plugin-codex-candy-eval/main
 
 从 [Releases](https://github.com/haowang02/cpa-plugin-codex-candy-eval/releases/latest) 下载适合当前系统和架构的压缩包。将解压出的插件文件重命名为 `cpa-codex-candy-eval-v<版本号>.<扩展名>`，放到 `plugins/<系统>/<架构>/` 目录。
 
-例如，在 Linux x64 上安装 v0.4.9 时，选择文件名含 `linux_amd64` 的压缩包，最终文件路径为 `plugins/linux/amd64/cpa-codex-candy-eval-v0.4.9.so`。
+例如，在 Linux x64 上安装 v0.4.10 时，选择文件名含 `linux_amd64` 的压缩包，最终文件路径为 `plugins/linux/amd64/cpa-codex-candy-eval-v0.4.10.so`。
 
 ### 启用插件
 
@@ -114,6 +115,16 @@ plugins:
 | `deepseek-flash` | `deepseek-v4.1-flash-1214` |
 
 </details>
+
+### 音频检测
+
+插件向所选模型发送一段长短不一的蜂鸣，让模型写出长短顺序。GPT 模型中只有 `gpt-6.3-astra` 支持音频输入，因此默认选中它。使用别名或想测试其他模型时，可自行选择。
+
+| 结果 | 含义 |
+| --- | --- |
+| 听到音频 | 模型写出了听到的长短音，个别数错也算听到 |
+| 不支持音频 | 上游返回「Audio input is not supported by this model.」，拒绝了音频输入 |
+| 没听到 | 请求成功，但模型没有写出长短音，展开凭证可查看回答 |
 
 ### 画鹈鹕
 

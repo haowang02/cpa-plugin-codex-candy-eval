@@ -1,9 +1,7 @@
 package plugin
 
 import (
-	"bytes"
 	"crypto/rand"
-	"crypto/sha1"
 	"crypto/sha256"
 	_ "embed"
 	"encoding/binary"
@@ -13,11 +11,11 @@ import (
 	"time"
 )
 
-// A Codex turn is the first request of a new codex-tui 0.163.0 thread on Responses Lite.
-// data/codex_context.json holds that client's tools, base instructions and turn context, taken
-// from a request captured on Linux with the machine's paths replaced by /home/user/workspace.
+// A Codex turn is the first request of a new codex-tui 0.180.0 thread on Responses Lite.
+// data/codex_context.json holds that client's tools, base instructions and turn context, taken from a
+// gpt-6.3-astra request captured on Linux with the machine's paths replaced by /home/user/workspace.
 const (
-	codexUserAgent   = "codex-tui/0.163.0 (Debian 13.0.0; x86_64) xterm-ghostty (codex-tui; 0.163.0)"
+	codexUserAgent   = "codex-tui/0.180.0 (Debian 13.0.0; x86_64) xterm-ghostty (codex-tui; 0.180.0)"
 	codexEnvironment = `<environment_context>
   <cwd>/home/user/workspace</cwd>
   <shell>bash</shell>
@@ -27,32 +25,34 @@ const (
 </environment_context>`
 )
 
-// codexText is one text part of a context message, labeled with the kind Codex reports for it.
-type codexText struct {
-	Kind string `json:"kind"`
-	Text string `json:"text"`
+// codexPart is one content part of a message with the kind and provenance Codex reports for it.
+type codexPart struct {
+	Kind       string          `json:"kind"`
+	Provenance json.RawMessage `json:"provenance"`
+	codexContent
+}
+
+var (
+	harnessProvenance     = json.RawMessage(`{"type":"harness","hook":false}`)
+	instructionProvenance = json.RawMessage(`{"type":"developer_instructions","from_additional_requirements":false}`)
+	userProvenance        = json.RawMessage(`{"type":"user"}`)
+)
+
+func textPart(kind string, provenance json.RawMessage, text string) codexPart {
+	return codexPart{kind, provenance, codexContent{Type: "input_text", Text: text}}
 }
 
 //go:embed data/codex_context.json
 var codexContextJSON []byte
 
 var codexContext = mustDecode[struct {
-	Tools            json.RawMessage `json:"tools"`
-	BaseInstructions string          `json:"base_instructions"`
-	Messages         []struct {
+	Tools json.RawMessage `json:"tools"`
+	// Messages starts with the base instructions, which the turn context follows.
+	Messages []struct {
 		Role    string      `json:"role"`
-		Content []codexText `json:"content"`
+		Content []codexPart `json:"content"`
 	} `json:"messages"`
 }](codexContextJSON)
-
-// codexTools is the tools list as Codex sends it; the tools item ID hashes these exact bytes.
-var codexTools = func() []byte {
-	var tools bytes.Buffer
-	if err := json.Compact(&tools, codexContext.Tools); err != nil {
-		panic(err)
-	}
-	return tools.Bytes()
-}()
 
 type codexItem struct {
 	Type     string             `json:"type"`
@@ -64,18 +64,31 @@ type codexItem struct {
 }
 
 type codexContent struct {
-	Type string `json:"type"`
-	Text string `json:"text"`
+	Type       string      `json:"type"`
+	Text       string      `json:"text,omitempty"`
+	AudioURL   string      `json:"audio_url,omitempty"`
+	InputAudio *inputAudio `json:"input_audio,omitempty"`
+}
+
+type inputAudio struct {
+	Data   string `json:"data"`
+	Format string `json:"format"`
 }
 
 type codexItemMetadata struct {
-	TurnID           string   `json:"turn_id,omitempty"`
-	CreateTime       float64  `json:"create_time,omitempty"`
-	ContentItemKinds []string `json:"content_item_kinds"`
+	TurnID              string              `json:"turn_id"`
+	CreateTime          float64             `json:"create_time"`
+	ContentItemKinds    []string            `json:"content_item_kinds"`
+	ContentItemMetadata []codexPartMetadata `json:"content_item_metadata"`
+}
+
+type codexPartMetadata struct {
+	Provenance json.RawMessage `json:"provenance"`
 }
 
 type codexReasoning struct {
 	Effort  string `json:"effort,omitempty"`
+	Summary string `json:"summary"`
 	Context string `json:"context"`
 }
 
@@ -87,6 +100,7 @@ type codexClientMetadata struct {
 	TurnMetadata   string `json:"x-codex-turn-metadata"`
 	InstallationID string `json:"x-codex-installation-id"`
 	SessionID      string `json:"session_id"`
+	Originator     string `json:"originator"`
 }
 
 type codexRequest struct {
@@ -97,6 +111,7 @@ type codexRequest struct {
 	ParallelToolCalls bool                `json:"parallel_tool_calls"`
 	Reasoning         codexReasoning      `json:"reasoning"`
 	Store             bool                `json:"store"`
+	StreamOptions     map[string]string   `json:"stream_options"`
 	Include           []string            `json:"include"`
 	PromptCacheKey    string              `json:"prompt_cache_key"`
 	Text              map[string]string   `json:"text"`
@@ -126,15 +141,15 @@ type codexTurnMetadata struct {
 	AnalyticsEnabled           bool   `json:"analytics_enabled"`
 	Model                      string `json:"model"`
 	ReasoningEffort            string `json:"reasoning_effort,omitempty"`
+	WorkspaceKind              string `json:"workspace_kind"`
 }
 
-// codexTurn returns the request and headers of a new Codex thread whose first user message is prompt.
+// codexTurn returns the request and headers of a new Codex thread whose first user message is user.
 // An empty effort leaves the reasoning effort to CPA and the upstream default. Non-empty instructions
-// are sent as Codex sends its developer_instructions setting: first in the first context message.
-func codexTurn(authID, model, effort, instructions, prompt string) (codexRequest, http.Header) {
+// are sent as Codex sends its developer_instructions setting: first in the message after the base instructions.
+func codexTurn(authID, model, effort, instructions string, user ...codexPart) (codexRequest, http.Header) {
 	now := time.Now()
-	thread, turnID := uuidV7(), uuidV7().String()
-	threadID := thread.String()
+	threadID, turnID := uuidV7().String(), uuidV7().String()
 	windowID := threadID + ":0"
 	// Each credential acts as its own Codex installation, stable across restarts.
 	installation := sha256.Sum256([]byte("codex-installation:" + authID))
@@ -145,28 +160,29 @@ func codexTurn(authID, model, effort, instructions, prompt string) (codexRequest
 		HistoryInitialization: "new", RootTurnID: turnID, ThreadSource: "user", TurnTrigger: "user",
 		Sandbox: "seccomp", SandboxMode: "workspace-write", AutoReviewEnabled: true, NodeReplAutoReviewRequired: true,
 		TurnStartedAtUnixMS: now.UnixMilli(), AnalyticsEnabled: true, Model: model, ReasoningEffort: effort,
+		WorkspaceKind: "projectless",
 	})
 	created := float64(now.UnixMicro()) / 1e6
-	input := codexPrefix(thread)
+	input := []codexItem{{Type: "additional_tools", ID: "at_" + uuidV7().String(), Role: "developer", Tools: codexContext.Tools}}
 	for i, message := range codexContext.Messages {
 		parts := message.Content
-		if i == 0 && instructions != "" {
-			parts = append([]codexText{{"generic.developer_instructions", instructions}}, parts...)
+		if i == 1 && instructions != "" {
+			parts = append([]codexPart{textPart("generic.developer_instructions", instructionProvenance, instructions)}, parts...)
 		}
-		input = append(input, codexMessage("msg_"+uuidV7().String(), message.Role, turnID, created, parts...))
+		input = append(input, codexMessage(message.Role, turnID, created, parts...))
 	}
 	input = append(input,
-		codexMessage("msg_"+uuidV7().String(), "user", turnID, created,
-			codexText{"environments.environment_context", fmt.Sprintf(codexEnvironment, now.UTC().Format(time.DateOnly))}),
-		codexMessage("msg_"+uuidV7().String(), "user", turnID, created, codexText{"user.text", prompt}),
+		codexMessage("user", turnID, created,
+			textPart("environments.environment_context", harnessProvenance, fmt.Sprintf(codexEnvironment, now.UTC().Format(time.DateOnly)))),
+		codexMessage("user", turnID, created, user...),
 	)
 	request := codexRequest{
-		Model: model, Input: input, ToolChoice: "auto", Reasoning: codexReasoning{effort, "all_turns"},
-		Stream: true, Include: []string{"reasoning.encrypted_content"}, PromptCacheKey: threadID,
+		Model: model, Input: input, ToolChoice: "auto", Reasoning: codexReasoning{effort, "auto", "all_turns"},
+		Stream: true, StreamOptions: map[string]string{"reasoning_summary_delivery": "sequential_cutoff"}, Include: []string{"reasoning.encrypted_content"}, PromptCacheKey: threadID,
 		Text: map[string]string{"verbosity": "low"},
 		ClientMetadata: codexClientMetadata{
 			ThreadID: threadID, WindowID: windowID, TurnID: turnID, RootTurnID: turnID,
-			TurnMetadata: string(metadata), InstallationID: installationID, SessionID: threadID,
+			TurnMetadata: string(metadata), InstallationID: installationID, SessionID: threadID, Originator: "codex-tui",
 		},
 	}
 	headers := http.Header{
@@ -180,47 +196,31 @@ func codexTurn(authID, model, effort, instructions, prompt string) (codexRequest
 		"X-Codex-Window-Id":                      {windowID},
 		"X-Codex-Turn-Metadata":                  {string(metadata)},
 		"X-Codex-Beta-Features":                  {"remote_compaction_v2"},
+		"X-Codex-Exclude":                        {"tools,usage.attribution"},
+		"X-Codex-Exclude-Stream-Fields":          {"delta.sequence_number,reasoning.added.encrypted_content"},
 		"X-Openai-Internal-Codex-Responses-Lite": {"true"},
 	}
 	return request, headers
 }
 
-// codexPrefix builds the tools and base instructions items Codex puts first in every request, with
-// IDs hashed from the thread ID and their content.
-func codexPrefix(thread uuid) []codexItem {
-	space := uuidV5(uuidOID, []byte(thread.String()))
-	instructions := codexContext.BaseInstructions
-	return []codexItem{
-		{Type: "additional_tools", ID: "at_" + uuidV5(space, codexTools).String(), Role: "developer", Tools: codexTools},
-		codexMessage("msg_"+uuidV5(space, []byte(instructions)).String(), "developer", "", 0, codexText{"model.base_instructions", instructions}),
-	}
-}
-
-func codexMessage(id, role, turnID string, created float64, parts ...codexText) codexItem {
+func codexMessage(role, turnID string, created float64, parts ...codexPart) codexItem {
 	metadata := &codexItemMetadata{TurnID: turnID, CreateTime: created}
-	item := codexItem{Type: "message", ID: id, Role: role, Metadata: metadata}
+	item := codexItem{Type: "message", ID: "msg_" + uuidV7().String(), Role: role, Metadata: metadata}
 	for _, part := range parts {
-		item.Content = append(item.Content, codexContent{"input_text", part.Text})
+		item.Content = append(item.Content, part.codexContent)
 		metadata.ContentItemKinds = append(metadata.ContentItemKinds, part.Kind)
+		metadata.ContentItemMetadata = append(metadata.ContentItemMetadata, codexPartMetadata{part.Provenance})
 	}
 	return item
 }
 
 type uuid [16]byte
 
-// uuidOID is the RFC 9562 name space for ISO OIDs.
-var uuidOID = uuid{0x6b, 0xa7, 0xb8, 0x12, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8}
-
 func newUUID(b []byte, version byte) (id uuid) {
 	copy(id[:], b)
 	id[6] = id[6]&0x0f | version<<4
 	id[8] = id[8]&0x3f | 0x80
 	return id
-}
-
-func uuidV5(space uuid, name []byte) uuid {
-	sum := sha1.Sum(append(space[:], name...))
-	return newUUID(sum[:], 5)
 }
 
 func uuidV7() uuid {
