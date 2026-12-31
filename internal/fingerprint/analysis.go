@@ -16,10 +16,10 @@ func (r Reply) Count() int { return len(r.numbers) }
 func (r Reply) Valid() bool { return r.Count() > 0 && r.Count() >= r.minimum }
 
 type Diagnostic struct {
-	Index   int  `json:"index"`
-	Parsed  int  `json:"parsed_numbers"`
-	Minimum int  `json:"minimum_numbers"`
-	Valid   bool `json:"accepted"`
+	Index    int  `json:"index"`
+	Parsed   int  `json:"parsed_numbers"`
+	Minimum  int  `json:"minimum_numbers"`
+	Accepted bool `json:"accepted"`
 }
 
 type Sequence struct {
@@ -45,6 +45,7 @@ type Attribution struct {
 	Used             int          `json:"used_outputs"`
 	FamilyPrediction string       `json:"family_prediction_name"`
 	Sequence         *Sequence    `json:"sequence,omitempty"`
+	Replay           *Replay      `json:"replay,omitempty"`
 	Results          []Candidate  `json:"results"`
 	Diagnostics      []Diagnostic `json:"diagnostics"`
 }
@@ -61,9 +62,11 @@ func Prepare(text string, expected int) Reply {
 // Analyze returns nil when none of the replies contains enough valid numbers.
 func Analyze(replies []Reply) (*Attribution, error) {
 	r := &Attribution{}
+	scored := make([][]int, len(replies))
 	var accepted [][]int
 	for i, reply := range replies {
 		valid := reply.Valid()
+		scored[i] = reply.numbers
 		r.Diagnostics = append(r.Diagnostics, Diagnostic{i, reply.Count(), reply.minimum, valid})
 		if valid {
 			accepted = append(accepted, reply.numbers)
@@ -73,6 +76,8 @@ func Analyze(replies []Reply) (*Attribution, error) {
 	if r.Used == 0 {
 		return nil, nil
 	}
+	var exact bool
+	r.Replay, exact = sharedDetector.replay.check(scored, r.Diagnostics)
 	r.Sequence = sequenceShape(accepted, sharedDetector.rerank != nil)
 	if !r.Sequence.ModelLike {
 		r.Decision = "not_model"
@@ -84,7 +89,9 @@ func Analyze(replies []Reply) (*Attribution, error) {
 	}
 	var probabilities []float64
 	if r.Used == ChallengeCount {
-		probabilities = sharedDetector.calibrate(ranking)
+		if !exact {
+			probabilities = sharedDetector.calibrate(ranking)
+		}
 	} else {
 		r.Decision = "partial"
 	}

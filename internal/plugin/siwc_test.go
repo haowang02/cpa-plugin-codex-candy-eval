@@ -116,6 +116,8 @@ func TestSIWCSelection(t *testing.T) {
 		switch method {
 		case "host.auth.list":
 			return json.RawMessage(`{"files":[{"id":"bound","auth_index":"index","provider":"codex"},{"id":"other","provider":"claude"}]}`), nil
+		case "host.auth.models":
+			return json.RawMessage(`{"credentials":[]}`), nil
 		case "host.auth.get":
 			return siwcMetadata(true), nil
 		case "host.model.execute_stream":

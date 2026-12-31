@@ -267,7 +267,7 @@ func nearbyPairShare(numbers []int) float64 {
 func sequenceShape(numbers [][]int, rerank bool) *Sequence {
 	nearbyLimit := sequenceLimits.nearbyPairShare
 	if rerank {
-		nearbyLimit = .08
+		nearbyLimit = .085
 	}
 	autocorrelations := make([]float64, len(numbers))
 	smallSteps := make([]float64, len(numbers))

@@ -39,6 +39,7 @@ type calibrationHead struct {
 
 // detector is the decoded `shared_detector.bin` (shared/shared-detector.ts SharedDetector).
 type detector struct {
+	replay                *replayIndex
 	rerank                *shortlist
 	schema                string
 	baseSHA256            string
@@ -106,6 +107,7 @@ type rawFeatureBank struct {
 }
 
 type rawHeader struct {
+	ReplayExtra           []f32Ref         `json:"replay_extra"`
 	Rerank                []f32Ref         `json:"rerank"`
 	RerankVersion         int              `json:"rerank_version"`
 	Schema                string           `json:"schema"`
@@ -223,11 +225,12 @@ func decodeDetector(data []byte) (*detector, error) {
 			params: t.params(r.Positional.Params), weights: t.mat(r.Positional.Weights), bias: t.vec(r.Positional.Bias),
 		},
 	}
+	packed := t.mat(raw.Rerank)
 	if raw.Rerank != nil {
 		if len(raw.Rerank) != len(d.modelIDs) {
 			return nil, errors.New("invalid shortlist references")
 		}
-		d.rerank = newShortlist(t.mat(raw.Rerank), raw.RerankVersion == 2)
+		d.rerank = newShortlist(packed, raw.RerankVersion == 2)
 		if d.calibration != nil {
 			d.calibration.Tau = d.calibration.RerankTau
 			if d.rerank.transitions {
@@ -235,9 +238,15 @@ func decodeDetector(data []byte) (*detector, error) {
 			}
 		}
 	}
+	extra := t.mat(raw.ReplayExtra)
 	if t.err != nil {
 		return nil, t.err
 	}
+	replay, err := newReplayIndex(d.modelIDs, packed, extra)
+	if err != nil {
+		return nil, err
+	}
+	d.replay = replay
 	d.referenceNorms = make([][]float64, len(d.references))
 	for m, rows := range d.references {
 		norms := make([]float64, len(rows))

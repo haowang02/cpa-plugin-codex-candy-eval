@@ -1,6 +1,6 @@
 {
-  "revision": "a948d008d14359abe101cb0945b7f27c524a62ba",
-  "built_at": "2026-12-18T17:45:14.810Z",
+  "revision": "a83878c97a1f4a99168e02ad1b4f760ea99dde1e",
+  "built_at": "2026-12-30T05:56:00.421Z",
   "models": [
     {
       "id": "claude-haiku-4.5",
@@ -483,7 +483,7 @@
       "display_name": "gpt-6.2-sol",
       "family": "gpt",
       "family_name": "GPT",
-      "response_count": 108
+      "response_count": 144
     },
     {
       "id": "gpt-6.2-astra",
@@ -589,6 +589,48 @@
       "family": "gemini",
       "family_name": "Gemini",
       "response_count": 144
+    },
+    {
+      "id": "claude-opus-5.6",
+      "display_name": "claude-opus-5.6",
+      "family": "claude",
+      "family_name": "Claude",
+      "response_count": 36
+    },
+    {
+      "id": "claude-sonnet-5.6",
+      "display_name": "claude-sonnet-5.6",
+      "family": "claude",
+      "family_name": "Claude",
+      "response_count": 36
+    },
+    {
+      "id": "mistral-5-flash",
+      "display_name": "mistral-5-flash",
+      "family": "mistral",
+      "family_name": "Mistral",
+      "response_count": 36
+    },
+    {
+      "id": "mistral-5-nano",
+      "display_name": "mistral-5-nano",
+      "family": "mistral",
+      "family_name": "Mistral",
+      "response_count": 36
+    },
+    {
+      "id": "kimi-k3.2-flash",
+      "display_name": "kimi-k3.2-flash",
+      "family": "kimi",
+      "family_name": "Kimi",
+      "response_count": 72
+    },
+    {
+      "id": "hy4.1-flash",
+      "display_name": "hy4.1-flash",
+      "family": "hunyuan",
+      "family_name": "Hunyuan",
+      "response_count": 72
     }
   ]
 }

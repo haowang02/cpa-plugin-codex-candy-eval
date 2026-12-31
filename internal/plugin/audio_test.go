@@ -71,6 +71,9 @@ func TestAudioRun(t *testing.T) {
 		if method == "host.auth.list" {
 			return json.RawMessage(`{"files":[{"id":"codex","provider":"codex"},{"id":"gemini","provider":"gemini"}]}`), nil
 		}
+		if method == "host.auth.models" {
+			return json.RawMessage(`{"credentials":[]}`), nil
+		}
 		body, _ := sentTurn(payload)
 		input := body["input"].([]any)
 		audio := input[len(input)-1].(map[string]any)["content"].([]any)[1]

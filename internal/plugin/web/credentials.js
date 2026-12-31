@@ -31,7 +31,7 @@ const batchCredentials = (selection, test) => {
 };
 function credentialSwitchBlocker(a, field) {
   if (field === "use_siwc" && !a.siwc_bound) return "请先在 CPA 的 OAuth 登录中绑定 SIWC";
-  if (field === "disabled" && a.source !== "auth_files" && !a.id.startsWith(a.provider + ":apikey:")) return "请在 CPA 中启用或停用此凭证";
+  if (field === "disabled" && a.source !== "auth_files") return "请在 CPA 中启用或停用此凭证";
   if (credentialBusy(a)) return `${busyTest(a)}进行中，结束后才能切换`;
   if (credentialChanges.has(a.id) || pending) return "正在保存，请稍候";
   return "";
@@ -51,11 +51,9 @@ async function setCredentialField(id, field, value) {
   stopPolling();
   render();
   try {
-    const path = field === "disabled" ? "status" : "fields";
-    await api("/v0/management/auth-files/" + path, { method: "PATCH", body: { name: id, [field]: value } });
+    await api(BASE + "/credentials", { method: "PATCH", body: { id, [field]: value } });
     const current = credentials.find((entry) => entry.id === id);
     if (current) current[field] = value;
-    delete catalogCache.credentials[id];
   } catch (err) {
     if (err instanceof AuthError) return showLogin(err.message);
     setNotice("flash", "保存凭证设置失败：" + err.message);
@@ -63,8 +61,7 @@ async function setCredentialField(id, field, value) {
     credentialChanges.delete(id);
     render();
   }
-  // Config credentials must be resynced after changing their enabled state.
-  if (!$("app").hidden) await load({ refresh: a.source !== "auth_files" });
+  if (!$("app").hidden) await load();
 }
 
 function renderSelection(test, selection, action) {

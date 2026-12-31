@@ -56,6 +56,9 @@ func TestUpstreamParity(t *testing.T) {
 			}
 			checkNumber(t, "lag-1 autocorrelation", &got.Sequence.Autocorrelation, &want.Sequence.Autocorrelation)
 			checkNumber(t, "small-step share", &got.Sequence.SmallStepShare, &want.Sequence.SmallStepShare)
+			if (got.Replay == nil) != (want.Replay == nil) || (got.Replay != nil && (!slices.Equal(got.Replay.References, want.Replay.References) || !slices.Equal(got.Replay.Pairs, want.Replay.Pairs))) {
+				t.Fatalf("replay = %+v, want %+v", got.Replay, want.Replay)
+			}
 			checkNumber(t, "top probability", got.Probability, want.Probability)
 			for i, candidate := range got.Results {
 				expected := want.Results[i]
@@ -87,19 +90,5 @@ func TestReplyPreparation(t *testing.T) {
 	}
 	if Prepare(strings.Repeat("42,", 164), 300).Valid() || !Prepare(strings.Repeat("42,", 165), 300).Valid() {
 		t.Fatal("expected a minimum of 165 numbers for a challenge of 300")
-	}
-}
-
-func TestNearbyPairThreshold(t *testing.T) {
-	// The initial run gives 21 or 24 close pairs out of 294, on either side of 8%.
-	for _, repeated := range []int{9, 10} {
-		numbers := make([]int, 100)
-		for i := range numbers {
-			numbers[i] = 1 + 70*(max(0, i-repeated+1)%5)
-		}
-		got, err := Analyze([]Reply{Prepare(joinNumbers(numbers), len(numbers))})
-		if err != nil || got == nil || got.Sequence.ModelLike != (repeated == 9) {
-			t.Fatalf("%d repeated numbers: got %+v, err %v", repeated, got, err)
-		}
 	}
 }

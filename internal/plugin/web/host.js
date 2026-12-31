@@ -1,5 +1,21 @@
 "use strict";
 
+const KEY_STORE = "cpa-codex-candy-eval.key";
+const VIEW_STORE = "cpa-codex-candy-eval.view.v1.";
+
+function preference(name, fallback) {
+  try {
+    const value = JSON.parse(localStorage.getItem(VIEW_STORE + name));
+    return value !== null && typeof value === typeof fallback ? value : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function savePreference(name, value) {
+  try { localStorage.setItem(VIEW_STORE + name, JSON.stringify(value)); } catch (_) {}
+}
+
 // CPAMC and CPAMP share the v2 prefix but use different host-based keys.
 function panelValue(name) {
   try {
@@ -22,10 +38,66 @@ function panelValue(name) {
   return null;
 }
 
-// null uses the host session; an empty string requires a management key.
+function cpampHost() {
+  try {
+    const host = window.parent !== window ? window.parent.__CPAMP_PLUGIN_HOST__ : null;
+    return host?.version === 1 && typeof host.getBridgeContext === "function" && typeof host.request === "function" ? host : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function cpampBridge() {
+  const host = cpampHost();
+  if (!host) return null;
+  try {
+    const context = host.getBridgeContext(window);
+    return context?.pluginRouteBase ? { host, context } : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+// OMC projects location.pathname onto CPA paths; href keeps the host mount.
+const isOMCHost = () => new URL(location.href).pathname.includes("/api/v1/plugin-host/");
+
+async function hostRequest(path, { method = "GET", body, signal, requestKey } = {}) {
+  const bridge = cpampBridge();
+  if (bridge) {
+    const req = { target: "route", method, path, timeoutMs: 30000 };
+    if (signal) req.signal = signal;
+    if (body !== undefined) {
+      req.headers = { "Content-Type": "application/json" };
+      req.body = JSON.stringify(body);
+    }
+    let resp = await bridge.host.request(window, req);
+    if (method === "GET" && resp.status === 409 && ["plugin_generation_mismatch", "runtime_changed"].includes(resp.errorCode) && typeof bridge.host.refreshBridge === "function") {
+      const options = bridge.context.runtimeGeneration != null ? { observedGeneration: bridge.context.runtimeGeneration } : undefined;
+      const refreshed = await bridge.host.refreshBridge(window, options);
+      signal?.throwIfAborted();
+      if (refreshed?.status === "updated" && refreshed.bridge?.pluginRouteBase) {
+        resp = await bridge.host.request(window, req);
+      }
+    }
+    return { ok: resp.ok, status: resp.status, text: resp.body || "" };
+  }
+  if (requestKey === null && !isOMCHost()) {
+    throw Object.assign(new Error("Bridge unavailable"), { code: "unauthorized_caller" });
+  }
+  const timeout = AbortSignal.timeout(30000);
+  const init = { method, cache: "no-store", signal: signal ? AbortSignal.any([signal, timeout]) : timeout, headers: {} };
+  if (requestKey !== null) init.headers.Authorization = "Bearer " + requestKey;
+  if (body !== undefined) {
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body);
+  }
+  const resp = await fetch(path, init);
+  return { ok: resp.ok, status: resp.status, text: await resp.text() };
+}
+
+// null uses the host session or bridge; an empty string requires a management key.
 function initialKey() {
-  // OMC projects location.pathname onto CPA paths; href keeps the host mount.
-  if (new URL(location.href).pathname.includes("/api/v1/plugin-host/")) return null;
+  if (cpampBridge() || isOMCHost()) return null;
   const saved = panelValue("cli-proxy-auth")?.state?.managementKey;
   if (typeof saved === "string" && saved.trim()) return saved.trim();
   try { return sessionStorage.getItem(KEY_STORE) || ""; } catch (_) { return ""; }

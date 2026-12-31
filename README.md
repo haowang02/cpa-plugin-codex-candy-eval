@@ -34,7 +34,7 @@
 
 ## 安装
 
-需要 CPA [v7.3.3](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v7.3.3) 或更高版本。
+需要 CPA [v8.0.37](https://github.com/router-for-me/CLIProxyAPI/releases/tag/v8.0.37) 或更高版本。
 
 在 CPA 管理面板（CPAMC、CPAMP 或 [Oh My CPA](https://github.com/WizisCool/oh-my-cpa)）的插件商店中搜索并安装 `cpa-codex-candy-eval`，然后从左侧菜单打开「Codex 降智测试」。
 
@@ -63,7 +63,7 @@ irm https://raw.githubusercontent.com/haowang02/cpa-plugin-codex-candy-eval/main
 
 从 [Releases](https://github.com/haowang02/cpa-plugin-codex-candy-eval/releases/latest) 下载适合当前系统和架构的压缩包。将解压出的插件文件重命名为 `cpa-codex-candy-eval-v<版本号>.<扩展名>`，放到 `plugins/<系统>/<架构>/` 目录。
 
-例如，在 Linux x64 上安装 v0.4.10 时，选择文件名含 `linux_amd64` 的压缩包，最终文件路径为 `plugins/linux/amd64/cpa-codex-candy-eval-v0.4.10.so`。
+例如，在 Linux x64 上安装 v0.4.11 时，选择文件名含 `linux_amd64` 的压缩包，最终文件路径为 `plugins/linux/amd64/cpa-codex-candy-eval-v0.4.11.so`。
 
 ### 启用插件
 
@@ -98,8 +98,8 @@ plugins:
 
 展开凭证，点击「查看详情」可查看每道题的回答和候选模型排名。
 
-- 3 条回答都有效时，显示排名和归因概率。
-- 只有 1–2 条有效时，只显示排名。
+- 3 条回答都有效且无完全重复序列时，显示排名和归因概率。
+- 只有 1–2 条有效，或检测到完全重复序列时，只显示排名。
 - 若结果为「不像语言模型回答」，则不生成排名。
 
 归因概率只在参考库内计算，无法据此确认实际调用的模型。

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -19,9 +20,14 @@ const (
 	deepseekFlash                = "deepseek-v4.1-flash-1214"
 )
 
+var claudeVersionDash = regexp.MustCompile(`^(claude-[a-z]+-\d+)-(\d{1,2})(?:-\d{8})?$`)
+
 func fingerprintModelID(model, flash string) string {
 	model = strings.ToLower(strings.TrimSpace(model))
 	model = model[strings.LastIndex(model, "/")+1:]
+	if m := claudeVersionDash.FindStringSubmatch(model); m != nil {
+		model = m[1] + "." + m[2]
+	}
 	switch model {
 	case "gpt-6.1-sol":
 		return "gpt-6-astra"

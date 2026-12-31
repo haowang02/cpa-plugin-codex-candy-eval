@@ -42,12 +42,18 @@ func TestEvaluateCandy(t *testing.T) {
 
 func TestCandyRunScope(t *testing.T) {
 	setupTest(t)
-	configuredCredentials["config"] = credential{ID: "config", Provider: "openai-compatible-demo", Source: "ai_providers"}
 	hostCall = streamHost(func(method string, payload any) (json.RawMessage, error) {
-		if method == "host.auth.list" {
-			return json.RawMessage(`{"files":[{"id":"skip","provider":"claude"},{"id":"unknown","provider":"gemini"},{"id":"off","provider":"codex","disabled":true}]}`), nil
-		}
-		if method != "host.model.execute_stream" {
+		switch method {
+		case "host.auth.list":
+			return json.RawMessage(`{"files":[
+				{"id":"skip","provider":"claude"},
+				{"id":"unknown","provider":"gemini"},
+				{"id":"config","provider":"openai-compatible-demo","source":"config","runtime_only":true},
+				{"id":"off","provider":"codex","disabled":true}]}`), nil
+		case "host.auth.models":
+			return json.RawMessage(`{"credentials":[{"id":"skip","models":[]},{"id":"config","models":["alias"]}]}`), nil
+		case "host.model.execute_stream":
+		default:
 			return nil, fmt.Errorf("unexpected %s", method)
 		}
 		var req struct {
@@ -64,7 +70,7 @@ func TestCandyRunScope(t *testing.T) {
 		}
 		return mockModelResponse("21"), nil
 	})
-	response := candyRunResponse([]byte(`{"all":true,"model":"alias","effort":"none","runs":99,"model_catalog":{"skip":[],"config":["alias"]}}`))
+	response := candyRunResponse([]byte(`{"all":true,"model":"alias","effort":"none","runs":99}`))
 	if string(response.Body) != `{"started":2,"skipped":1,"unchecked":1}` {
 		t.Fatalf("run: %s", response.Body)
 	}

@@ -21,6 +21,9 @@ func fingerprintTestHost(t *testing.T, answer func() (string, int)) {
 		if method == "host.auth.list" {
 			return json.RawMessage(`{"files":[{"id":"a","name":"a","provider":"codex"},{"id":"off","name":"off","provider":"codex","disabled":true}]}`), nil
 		}
+		if method == "host.auth.models" {
+			return json.RawMessage(`{"credentials":[]}`), nil
+		}
 		if method != "host.model.execute_stream" {
 			return nil, fmt.Errorf("unexpected %s", method)
 		}
@@ -92,6 +95,9 @@ func TestFingerprintModelMatch(t *testing.T) {
 		{"vendor/DeepSeek-Flash", "deepseek-v4.1-flash-1214"},
 		{"deepseek-flash", "deepseek-v4.1-flash-1017"},
 		{"openai/GPT-6.1-sol", "gpt-6-astra"},
+		{"claude-opus-5-6", "claude-opus-5.6"},
+		{"claude-haiku-4-5-20251001", "claude-haiku-4.5"},
+		{"claude-opus-4-20250514", "claude-opus-4.20250514"},
 	} {
 		r := fingerprintRecord{record: record{Model: tc.model}, Attribution: &fingerprint.Attribution{Prediction: tc.prediction}}
 		r.compareModel(deepseekFlash)
@@ -107,7 +113,7 @@ func TestFingerprintModelMatch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, want := range []bool{true, false, true, true} {
+	for i, want := range []bool{true, false, true, true, true, false, true} {
 		r := loaded.Fingerprints["a"][i].summary()
 		if r.ModelMatch == nil || *r.ModelMatch != want {
 			t.Errorf("record %d: %s vs %s, want match=%t", i, r.Model, r.Attribution.Prediction, want)
@@ -197,8 +203,18 @@ func TestFingerprintValidation(t *testing.T) {
 			t.Fatalf("accepted %s", body)
 		}
 	}
-	fingerprintTestHost(t, func() (string, int) { t.Error("unsupported model requested"); return "", 500 })
-	fingerprintRunResponse([]byte(`{"all":true,"model":"test-model","model_catalog":{"a":[]}}`))
+	hostCall = func(method string, _ any) (json.RawMessage, error) {
+		switch method {
+		case "host.auth.list":
+			return json.RawMessage(`{"files":[{"id":"a","name":"a","provider":"codex"}]}`), nil
+		case "host.auth.models":
+			return json.RawMessage(`{"credentials":[{"id":"a","models":[]}]}`), nil
+		default:
+			t.Errorf("unsupported model requested via %s", method)
+			return nil, fmt.Errorf("unexpected %s", method)
+		}
+	}
+	fingerprintRunResponse([]byte(`{"all":true,"model":"test-model"}`))
 	if records.Fingerprints["a"][0].Status != "skipped" {
 		t.Fatal("unsupported model not skipped")
 	}

@@ -16,6 +16,8 @@ func TestInspection(t *testing.T) {
 		switch method {
 		case "host.auth.list":
 			return json.RawMessage(`{"files":[{"id":"a","name":"a.json","email":"a@x.com","provider":"codex"},{"id":"b","name":"b.json","email":"b@y.com","provider":"codex"}]}`), nil
+		case "host.auth.models":
+			return json.RawMessage(`{"credentials":[]}`), nil
 		case "host.model.execute_stream":
 			<-gate
 			return mockModelResponse(strings.Repeat("42,", 320)), nil

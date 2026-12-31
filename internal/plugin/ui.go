@@ -34,23 +34,14 @@ var temmlScript string
 //go:embed web/vendor/temml.css
 var temmlStyles string
 
-//go:embed web/storage.js
-var storageScript string
-
 //go:embed web/host.js
 var hostScript string
-
-//go:embed web/providers.js
-var providerScript string
 
 //go:embed web/credentials.js
 var credentialScript string
 
 //go:embed web/app.js
 var appScript string
-
-//go:embed web/catalog.js
-var catalogScript string
 
 //go:embed web/components.js
 var componentsScript string
@@ -83,11 +74,8 @@ var uiHTML = func() []byte {
 		"/*CJK_FRIENDLY_SCRIPT*/", cjkFriendlyScript,
 		"/*TEXMATH_SCRIPT*/", texmathScript,
 		"/*TEMML_SCRIPT*/", temmlScript,
-		"/*STORAGE_SCRIPT*/", storageScript,
 		"/*HOST_SCRIPT*/", hostScript,
-		"/*PROVIDERS_SCRIPT*/", providerScript,
 		"/*CREDENTIALS_SCRIPT*/", credentialScript,
-		"/*CATALOG_SCRIPT*/", catalogScript,
 		"/*COMPONENTS_SCRIPT*/", componentsScript,
 		"/*CANDY_SCRIPT*/", candyScript,
 		"/*SIWC_SCRIPT*/", siwcScript,

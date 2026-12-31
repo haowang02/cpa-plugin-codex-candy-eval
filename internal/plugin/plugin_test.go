@@ -19,23 +19,20 @@ import (
 
 func setupTest(t *testing.T) {
 	t.Helper()
-	previousCredentials := configuredCredentials
 	previousHost, previousPath, previousLoaded := hostCall, statePath, loaded
 	previousLoadError, previousStorageError := stateLoadError, storageError
-	previousRecords, previousRunning, previousInspections := records, running, inspections
+	previousRecords, previousRunning, previousUpdating, previousInspections := records, running, updating, inspections
 	previousRunCtx, previousStopRuns, previousRetryDelay := runCtx, stopRuns, retryDelay
 	t.Cleanup(func() {
 		tasks.Wait()
-		configuredCredentials = previousCredentials
 		hostCall, statePath, loaded = previousHost, previousPath, previousLoaded
 		stateLoadError, storageError = previousLoadError, previousStorageError
-		records, running, inspections = previousRecords, previousRunning, previousInspections
+		records, running, updating, inspections = previousRecords, previousRunning, previousUpdating, previousInspections
 		runCtx, stopRuns, retryDelay = previousRunCtx, previousStopRuns, previousRetryDelay
 	})
-	configuredCredentials = map[string]credential{}
 	statePath, loaded = filepath.Join(t.TempDir(), "state.json"), false
 	stateLoadError, storageError = nil, ""
-	records, running, inspections = emptyState(), map[string]*progress{}, map[string]inspection{}
+	records, running, updating, inspections = emptyState(), map[string]*progress{}, map[string]bool{}, map[string]inspection{}
 	runCtx, stopRuns = context.WithCancel(context.Background())
 	retryDelay = time.Millisecond
 	hostCall = func(method string, _ any) (json.RawMessage, error) {
@@ -58,7 +55,16 @@ func TestRegistration(t *testing.T) {
 			t.Errorf("metadata %s is empty", field)
 		}
 	}
-	hostCall = func(string, any) (json.RawMessage, error) { return json.RawMessage(`{"files":[]}`), nil }
+	hostCall = func(method string, _ any) (json.RawMessage, error) {
+		switch method {
+		case "host.auth.list":
+			return json.RawMessage(`{"files":[]}`), nil
+		case "host.model.catalog":
+			return json.RawMessage(`{"models":[]}`), nil
+		default:
+			return nil, fmt.Errorf("unexpected %s", method)
+		}
+	}
 	for path, status := range map[string]int{"/state/": http.StatusOK, "/missing": http.StatusNotFound} {
 		request, _ := json.Marshal(managementRequest{Method: http.MethodGet, Path: managementBase + path})
 		var env struct {
@@ -105,6 +111,9 @@ func TestStateCredentialPlans(t *testing.T) {
 	hostCall = func(method string, payload any) (json.RawMessage, error) {
 		if method == "host.auth.list" {
 			return json.Marshal(map[string]any{"files": files})
+		}
+		if method == "host.model.catalog" {
+			return json.RawMessage(`{"models":[{"id":"gpt-6.3-astra"},{"id":"gpt-image-1"}]}`), nil
 		}
 		if method != "host.auth.get" {
 			t.Fatalf("unexpected host call: %s", method)
@@ -158,6 +167,9 @@ func TestQuiesceStopsTests(t *testing.T) {
 	hostCall = streamHost(func(method string, _ any) (json.RawMessage, error) {
 		if method == "host.auth.list" {
 			return json.RawMessage(`{"files":[{"id":"candy","provider":"codex"},{"id":"fingerprint","provider":"codex"}]}`), nil
+		}
+		if method == "host.auth.models" {
+			return json.RawMessage(`{"credentials":[]}`), nil
 		}
 		select {
 		case started <- struct{}{}:

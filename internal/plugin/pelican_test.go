@@ -36,6 +36,12 @@ func TestPelicanRun(t *testing.T) {
 		if method == "host.auth.list" {
 			return json.RawMessage(`{"files":[{"id":"page","provider":"codex"},{"id":"tool","provider":"codex"}]}`), nil
 		}
+		if method == "host.auth.models" {
+			return json.RawMessage(`{"credentials":[]}`), nil
+		}
+		if method == "host.model.catalog" {
+			return json.RawMessage(`{"models":[]}`), nil
+		}
 		// "none" leaves the effort to CPA.
 		if body, prompt := sentTurn(payload); prompt != variant.Prompt || body["reasoning"].(map[string]any)["effort"] != nil {
 			t.Errorf("prompt = %q, reasoning = %v", prompt, body["reasoning"])
